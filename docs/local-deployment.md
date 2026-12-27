@@ -26,6 +26,8 @@ uv pip check --python .venv/Scripts/python.exe
 | 中文语音转写 | 127.0.0.1 端口 8791 | 将模型和词表放到 `models/sensevoice/`，运行 `python tools/stt_server.py` |
 | Web 与 API | 端口 3782 和 8001 | 在部署目录运行 `./.venv/Scripts/deeptutor.exe start --detach --no-browser` |
 
+向量和语音服务共用 `tools/idle_worker.py`。首次请求时加载模型，向量模型空闲 5 分钟、语音模型空闲 3 分钟后释放内存。服务继续监听，下次请求会重新加载。访问对应端口的 `/health` 可查看 `worker_active` 字段，值为 `false` 表示推理进程当前未运行。
+
 语音服务需要 `model.int8.onnx` 和 `tokens.txt`，模型名称为 `sensevoice-small`。使用 1.7.7 打包版网页时，先运行 `./.venv/Scripts/python.exe tools/apply_voice.py --prepare` 准备网页缓存，再启动 Web。浏览器无法直接录音时，可以选择音频文件转写。
 
 **源码改动**

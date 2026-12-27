@@ -12,10 +12,14 @@ from __future__ import annotations
 import json
 import os
 import sys
-import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+
+if __package__:
+    from .idle_worker import IdleWorker
+else:
+    from idle_worker import IdleWorker
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL_NAME = os.environ.get("DEEPTUTOR_EMBED_MODEL", "BAAI/bge-small-zh-v1.5")
@@ -28,25 +32,23 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
-from fastembed import TextEmbedding  # noqa: E402
-
-_model: TextEmbedding | None = None
-_lock = threading.Lock()
+_model = None
 
 
-def get_model() -> TextEmbedding:
+def _embed_batch(texts: list[str]) -> list[list[float]]:
     global _model
     if _model is None:
-        _model = TextEmbedding(model_name=MODEL_NAME, cache_dir=CACHE_DIR)
-    return _model
+        from fastembed import TextEmbedding
+
+        _model = TextEmbedding(model_name=MODEL_NAME, cache_dir=CACHE_DIR, threads=3)
+    return [vector.tolist() for vector in _model.embed(texts)]
+
+
+_worker = IdleWorker(_embed_batch, idle_seconds=300)
 
 
 def embed_texts(texts: list[str]) -> list[list[float]]:
-    if not texts:
-        return []
-    with _lock:
-        vectors = list(get_model().embed(texts))
-    return [[float(x) for x in v] for v in vectors]
+    return _worker.run(texts) if texts else []
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -76,7 +78,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:  # noqa: N802
         path = self.path.split("?", 1)[0].rstrip("/")
         if path in ("/health", "/v1/health"):
-            self._send(200, {"status": "ok", "model": MODEL_NAME, "dimension": 512})
+            self._send(200, {"status": "ok", "model": MODEL_NAME, "dimension": 512, "worker_active": _worker.active})
         elif path in ("/v1/models", "/models"):
             self._send(200, {"object": "list", "data": [{"id": MODEL_NAME, "object": "model", "owned_by": "local"}]})
         else:
@@ -122,7 +124,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
-    get_model()  # warm up before announcing readiness
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     server.daemon_threads = True
     try:

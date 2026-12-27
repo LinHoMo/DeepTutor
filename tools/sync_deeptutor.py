@@ -22,6 +22,7 @@ SHARED = (
     "tools/memory_consolidate.ps1",
     "tools/apply_voice.py",
     "tools/voice_input.js",
+    "tools/idle_worker.py",
     "tools/stt_server.py",
     "tools/embed_server.py",
     "tools/winocr_pages.ps1",

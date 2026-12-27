@@ -5,11 +5,13 @@ from io import BytesIO
 from pathlib import Path
 from threading import Lock
 
-import av
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-import numpy as np
-import sherpa_onnx
 import uvicorn
+
+if __package__:
+    from .idle_worker import IdleWorker
+else:
+    from idle_worker import IdleWorker
 
 MODEL = 'sensevoice-small'
 DATA = Path(__file__).resolve().parents[1] / 'models' / 'sensevoice'
@@ -17,15 +19,15 @@ RATE = 16000
 MAX_BYTES = 25 * 1024 * 1024
 MAX_SECONDS = 600
 app = FastAPI(docs_url=None, redoc_url=None)
-recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
-    model=str(DATA / 'model.int8.onnx'), tokens=str(DATA / 'tokens.txt'),
-    provider='cpu', num_threads=3, use_itn=True, language='auto',
-)
+_recognizer = None
 recognition_lock = Lock()
 
 
-def decode(data: bytes) -> np.ndarray:
+def decode(data: bytes):
     """Decode an in-memory recording without opening linked playlists."""
+    import av
+    import numpy as np
+
     resampler = av.AudioResampler(format='flt', layout='mono', rate=RATE)
     samples = []
     length = 0
@@ -38,7 +40,7 @@ def decode(data: bytes) -> np.ndarray:
             for output in resampler.resample(frame):
                 length += output.samples
                 if length > RATE * MAX_SECONDS:
-                    raise HTTPException(413, '每次录音请控制在 10 分钟内。')
+                    raise OverflowError('每次录音请控制在 10 分钟内。')
                 samples.append(output.to_ndarray().ravel())
         samples.extend(b.to_ndarray().ravel() for b in resampler.resample(None))
     if not samples:
@@ -46,7 +48,9 @@ def decode(data: bytes) -> np.ndarray:
     return np.concatenate(samples)
 
 
-def segments(audio: np.ndarray):
+def segments(audio, recognizer):
+    import numpy as np
+
     # Split long recordings at the quietest 100 ms in a six-second window.
     start = 0
     while start < len(audio):
@@ -67,9 +71,32 @@ def segments(audio: np.ndarray):
         start = end
 
 
+def _recognize(data: bytes):
+    import av
+
+    global _recognizer
+    try:
+        audio = decode(data)
+    except (av.error.FFmpegError, ValueError, EOFError, IndexError):
+        return 400, []
+    except OverflowError:
+        return 413, []
+    if _recognizer is None:
+        import sherpa_onnx
+
+        _recognizer = sherpa_onnx.OfflineRecognizer.from_sense_voice(
+            model=str(DATA / 'model.int8.onnx'), tokens=str(DATA / 'tokens.txt'),
+            provider='cpu', num_threads=3, use_itn=True, language='auto',
+        )
+    return 200, list(segments(audio, _recognizer))
+
+
+_worker = IdleWorker(_recognize, idle_seconds=180)
+
+
 @app.get('/health')
 def health():
-    return {'status': 'ok', 'model': MODEL}
+    return {'status': 'ok', 'model': MODEL, 'worker_active': _worker.active}
 
 
 @app.get('/v1/models')
@@ -85,11 +112,14 @@ def transcribe(file: UploadFile = File(...), model: str = Form(MODEL),
     if file.size and file.size > MAX_BYTES:
         raise HTTPException(413, '音频超过 25 MB。')
     with recognition_lock:
-        try:
-            audio = decode(file.file.read(MAX_BYTES + 1))
-        except (av.error.FFmpegError, ValueError, EOFError, IndexError) as exc:
-            raise HTTPException(400, '音频无法解码，请改用 WAV、WebM、M4A 或 MP3。') from exc
-        parts = list(segments(audio))
+        data = file.file.read(MAX_BYTES + 1)
+        if len(data) > MAX_BYTES:
+            raise HTTPException(413, '音频超过 25 MB。')
+        status, parts = _worker.run(data)
+        if status == 413:
+            raise HTTPException(413, '每次录音请控制在 10 分钟内。')
+        if status == 400:
+            raise HTTPException(400, '音频无法解码，请改用 WAV、WebM、M4A 或 MP3。')
     result = {'text': ''.join(part['text'] for part in parts)}
     if response_format == 'verbose_json':
         result['segments'] = parts
