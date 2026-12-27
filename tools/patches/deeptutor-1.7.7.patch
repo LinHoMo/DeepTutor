@@ -1,0 +1,727 @@
+DeepTutor v1.7.7 / HKUDS main 37d9d984 / LinHoMo main c74e9246
+Local adaptation for native reading, multi-library questions, exercise retrieval and practice.
+Includes changes from HKUDS/DeepTutor PRs #3895 (XAE-A-Xii), #4018 (clean99)
+and the multi-library portion of #3917 (greenhand-fjm), under Apache-2.0.
+
+diff --git a/deeptutor/reading/knowledge_capture.py b/deeptutor/reading/knowledge_capture.py
+index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568894edddc 100644
+--- a/deeptutor/reading/knowledge_capture.py
++++ b/deeptutor/reading/knowledge_capture.py
+@@ -2,7 +2,11 @@
+
+ from __future__ import annotations
+
++from collections import Counter
++from collections.abc import Callable
+ from dataclasses import dataclass
++from functools import lru_cache
++import re
+ from typing import Any, Sequence
+
+ from deeptutor.reading.catalog_store import ReadingCatalogStore
+@@ -123,6 +127,118 @@
+     return {**result, "notes": notes.to_dict()}
+
+
++_IMAGE = re.compile(r"\[(?:图片|image)\s+\d+(?:\s*:\s*[^\]\n]+)?\]", re.I)
++_TOC_LINE = re.compile(r"[.．…·]{3,}\s*(\d{1,5})\s*$")
++_CHAPTER = re.compile(r"第\s*[一二三四五六七八九十百零〇\d]+\s*[讲章篇]|chapter\s+\d+\b", re.I)
++
++
++def _printed_chapters(read: Callable[[int], str], count: int) -> dict[int, str]:
++    """Accept a printed contents offset only when body page numbers corroborate it."""
++    entries = {}
++    offsets = Counter()
++    for locator in range(1, min(count, 24) + 1):
++        lines = read(locator).strip().splitlines()
++        if not lines:
++            continue
++        for line in lines:
++            match = _TOC_LINE.search(line)
++            if match and _CHAPTER.match(line.lstrip()):
++                entries[int(match[1])] = line[: match.start()].strip()
++        if entries and not any(_TOC_LINE.search(line) for line in lines):
++            for edge in {lines[0].strip(), lines[-1].strip()}:
++                if re.fullmatch(r"[0-9]{1,5}", edge):
++                    offsets[locator - int(edge)] += 1
++    if len(entries) < 2 or not offsets:
++        return {}
++    offset, votes = offsets.most_common(1)[0]
++    if votes < 2 or list(offsets.values()).count(votes) != 1:
++        return {}
++    chapters = {page + offset: title for page, title in entries.items()}
++    if min(chapters) < 1 or max(chapters) > count:
++        return {}
++    return chapters
++
++
++def _spread(locators: Sequence[int], size: int) -> list[int]:
++    if len(locators) <= size:
++        return list(locators)
++    if size == 1:
++        return [locators[0]]
++    return [locators[round(i * (len(locators) - 1) / (size - 1))] for i in range(size)]
++
++
++def _planning_excerpt(store: ReadingStore, material_id: str, budget: int) -> str:
++    manifest = store.manifest(material_id)
++    count = manifest.unit_count
++
++    @lru_cache(maxsize=32)
++    def read(locator: int) -> str:
++        return store.unit_text(material_id, locator)
++
++    chapters = {
++        entry.locator: entry.title
++        for entry in store.outline(material_id)
++        if not entry.synthesised
++        and entry.level == 1
++        and 1 <= entry.locator <= count
++        and not re.fullmatch(r"第\s*\d+\s*[-–—至]\s*\d+\s*页", entry.title.strip())
++    }
++    if count < 1:
++        raise ReadingError(f"{manifest.title}: no readable units. Extract text or run OCR first.")
++    if len(chapters) < 2 and manifest.unit == "page":
++        chapters = _printed_chapters(read, count)
++
++    # Bound random reads even on a long scanned book. Keep the last chapter in scope.
++    slots = max(1, min(32, budget // 54))
++    if len(chapters) >= 2:
++        starts = sorted(chapters)
++        ends = dict(zip(starts, [*starts[1:], count + 1], strict=True))
++        targets = _spread(starts, slots)
++    else:
++        targets = _spread(range(1, count + 1), slots)
++        ends = dict(zip(targets, [*targets[1:], count + 1], strict=True))
++
++    samples = []
++    gaps = []
++    for start in targets:
++        stop = ends[start]
++        candidates = list(range(start, min(start + 3, stop)))
++        candidates.extend(_spread(range(start + 3, stop), 3))
++        for locator in candidates:
++            lines = _IMAGE.sub(" ", read(locator)).strip().splitlines()
++            if manifest.unit == "page":
++                lines = [line for line in lines if not _TOC_LINE.search(line)]
++                if lines and lines[0].strip().isdigit():
++                    lines.pop(0)
++            text = " ".join(" ".join(lines).split())
++            if not text or text.replace(" ", "").lower() in {"目录", "contents", "tableofcontents"}:
++                continue
++            title = chapters.get(start, "").strip()
++            label = f"[{manifest.unit} {locator}] "
++            samples.append((label, title, text))
++            break
++        else:
++            gaps.append(str(start))
++    if not samples:
++        raise ReadingError(f"{manifest.title}: no readable samples. Extract text or run OCR first.")
++
++    header = ""
++    if gaps:
++        header = f"[No text sampled at {manifest.unit}: {', '.join(gaps)}]\n"
++    remaining = budget - len(header) - len(samples) + 1
++    chunks = []
++    for index, (label, title, text) in enumerate(samples):
++        available = remaining // (len(samples) - index) - len(label)
++        if available < 1:
++            raise ReadingError("The reading excerpt limit is too small for source labels.")
++        if title and not text.startswith(title) and available >= 20:
++            text = f"{title[: min(80, available // 3)]} — {text}"
++        chunk = label + text[:available]
++        chunks.append(chunk)
++        remaining -= len(chunk)
++    return header + "\n".join(chunks)
++
++
+ def mastery_source_records(
+     workspace_id: str,
+     *,
+@@ -130,6 +246,7 @@
+     catalog: ReadingCatalogStore | None = None,
+     reading_store: ReadingStore | None = None,
+     max_chars_per_material: int = 12_000,
++    max_total_chars: int | None = None,
+ ) -> list[dict[str, str]]:
+     """Build bounded, source-labelled inputs for Mastery Path generation."""
+     catalog = catalog or ReadingCatalogStore()
+@@ -148,22 +265,17 @@
+
+     tabs = {tab.material.material_id: tab for tab in workspace.tabs}
+     records: list[dict[str, str]] = []
+-    for material_id in selected[:20]:
+-        manifest = reading_store.manifest(material_id)
+-        chunks: list[str] = []
+-        remaining = max(500, max_chars_per_material)
+-        for locator, text in reading_store.iter_units(material_id):
+-            block = f"[{manifest.unit} {locator}] {text.strip()}"
+-            chunks.append(block[:remaining])
+-            remaining -= len(chunks[-1])
+-            if remaining <= 0:
+-                break
++    selected = selected[:20]
++    budget = max_chars_per_material
++    if max_total_chars is not None and selected:
++        budget = min(budget, max_total_chars // len(selected))
++    for material_id in selected:
+         records.append(
+             {
+                 "id": material_id,
+                 "type": "reading",
+                 "title": tabs[material_id].material.title,
+-                "output": "\n\n".join(chunks),
++                "output": _planning_excerpt(reading_store, material_id, budget),
+             }
+         )
+     return records
+diff --git a/deeptutor/api/routers/mastery_path.py b/deeptutor/api/routers/mastery_path.py
+index ab54299edd224114014eb150287947a870add9a4..5e52c63e0c435f800b990cc753c694bfc688901f 100644
+--- a/deeptutor/api/routers/mastery_path.py
++++ b/deeptutor/api/routers/mastery_path.py
+@@ -1512,16 +1512,22 @@
+ @router.post("/progress/{book_id}/generate-from-notebook")
+ async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest):
+     _validate_book_id(book_id)
+-    if not body.records:
++    return await _generate_from_records(book_id, body.records, excerpt_limit=500)
++
++
++async def _generate_from_records(
++    book_id: str, records: list[NotebookRecordInput], *, excerpt_limit: int
++):
++    if not records:
+         raise HTTPException(status_code=400, detail="No records provided")
+
+     records_data = [
+         {
+             "type": html.escape(r.type[:50], quote=False),
+             "title": html.escape(r.title[:200], quote=False),
+-            "output": html.escape(r.output[:500], quote=False),
++            "output": html.escape(r.output[:excerpt_limit], quote=False),
+         }
+-        for r in body.records[:20]
++        for r in records[:20]
+     ]
+     records_json = json.dumps(records_data, ensure_ascii=False)
+     from deeptutor.services.llm import complete
+@@ -1589,13 +1595,18 @@
+ @router.post("/progress/{book_id}/generate-from-reading")
+ async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
+     """Create a mastery curriculum from a private reading workspace."""
++    from deeptutor.config.settings import limits
+     from deeptutor.reading.knowledge_capture import mastery_source_records
+
++    _validate_book_id(book_id)
++    caps = limits.topic_generation
+     try:
+         records = await asyncio.to_thread(
+             mastery_source_records,
+             body.workspace_id,
+             material_ids=body.material_ids,
++            max_chars_per_material=caps.max_source_excerpt,
++            max_total_chars=caps.max_source_total,
+         )
+     except Exception as exc:
+         from deeptutor.reading import ReadingError
+@@ -1603,10 +1614,8 @@
+         if isinstance(exc, ReadingError):
+             raise HTTPException(status_code=400, detail=str(exc)) from exc
+         raise
+-    return await generate_from_notebook(
++    return await _generate_from_records(
+         book_id,
+-        GenerateFromNotebookRequest(
+-            notebook_id=f"reading:{body.workspace_id}",
+-            records=[NotebookRecordInput(**record) for record in records],
+-        ),
++        [NotebookRecordInput(**record) for record in records],
++        excerpt_limit=caps.max_source_excerpt,
+     )
+diff --git a/deeptutor/services/practice/scheduler.py b/deeptutor/services/practice/scheduler.py
+index 97b4c6701ab12bfa940294e9d2413f7ebf66a154..881e3c3cc779f2e9850971cb0f58d979f8486e6d 100644
+--- a/deeptutor/services/practice/scheduler.py
++++ b/deeptutor/services/practice/scheduler.py
+@@ -1,7 +1,10 @@
+ """Deterministic, daily spaced repetition with adaptive recall intervals.
+
+-This is an SM-2-style cold-start policy, not a fitted FSRS model. Review events
+-are retained so a future scheduler can replay them without losing evidence.
++This is an SM-2-style cold-start policy, not a fitted FSRS model. Good and Easy
++grow the interval from the days since the last answer; Hard, which means a hint
++was needed, earns nothing for being late. None of them shortens it. A review less
++than 26 hours from its due time, the longest local day, counts as on time. Review
++events are retained so a future scheduler can replay them without losing evidence.
+ """
+
+ from __future__ import annotations
+@@ -32,18 +35,25 @@
+     ease = float(state.get("ease", 2.5))
+     streak = int(state.get("streak", 0))
+     lapses = int(state.get("lapses", 0))
++    cold = interval <= 1 or not state.get("review_count")
++    elapsed = interval
++    due = state.get("due_at")
++    last = state.get("last_review_at")
++    if not cold and due is not None and last is not None and abs(now - due) >= 26 * 3600:
++        elapsed = max(0.0, (now - last) / DAY)
+     if rating == "again":
+         interval, streak, lapses = 10 / 1440, 0, lapses + 1
+         ease = max(1.3, ease - 0.2)
+     elif rating == "hard":
+-        interval = max(1.0, interval * 1.2)
++        interval = max(1.0, interval, min(elapsed, interval) * 1.2)
+         ease = max(1.3, ease - 0.15)
+         streak = 0
+     elif rating in {"good", "easy"}:
+-        interval = 3.0 if interval <= 1 or not state.get("review_count") else interval * ease
++        grown = 3.0 if cold else elapsed * ease
+         if rating == "easy":
+-            interval *= 1.3
++            grown *= 1.3
+             ease = min(3.0, ease + 0.15)
++        interval = max(interval, grown)
+         streak += 1
+     else:
+         raise ValueError("Unknown review rating")
+diff --git a/deeptutor/services/rag/pipelines/llamaindex/exercise_lookup.py b/deeptutor/services/rag/pipelines/llamaindex/exercise_lookup.py
+index f7c6a436f047911a4951ebeace66f46f2841f74c..2c7c4ba7657368e50a0c16b0ea19e0d2312be68d 100644
+--- a/deeptutor/services/rag/pipelines/llamaindex/exercise_lookup.py
++++ b/deeptutor/services/rag/pipelines/llamaindex/exercise_lookup.py
+@@ -26,6 +26,63 @@
+ _INTENT = re.compile(
+     r"习题|思考题|练习题|题干|题目|第.{0,8}题|解答|怎么做|怎么解|problem|exercise", re.I
+ )
++
++# A dot also writes a decimal: "2.5 kg", "2.5x + 1" and "x = 2.5" are not exercises.
++_QUANTITY = re.compile(
++    r"\s*[%°]|[i-z]\s*[+*/=^-]\s*\w"
++    r"|\s*(?:[kmnμ]?mol|[kM]?eV|[kM]?Pa|k[gmJWNV]|[cmnμ]m|m[gLlsVA]|[kM]?Hz|m/s"
++    r"|hours?|min(?:ute)?s?|seconds?|days?|years?|times|percent|degrees?"
++    r"|met(?:er|re)s?|lit(?:er|re)s?|miles?|grams?)(?![A-Za-z])"
++    r"|\s*(?:千克|公斤|厘米|毫米|千米|公里|分钟|小时)"
++)
++# Right after "Exercise 3.5" these can also belong to the text that follows it.
++_AMBIGUOUS = re.compile(
++    r"\s*[+×÷=^<>]|\*\w|\s+\*|\s*/(?!\s*\d{1,3}\.\d)"
++    r"|\s*(?:[gmslLNJWVK](?![A-Za-z.])|[米克秒升伏牛焦瓦倍元]|度(?!量))"
++)
++_NAMED = re.compile(
++    r"(?:习题|练习题|思考题|(?:exercise|problem|question)s?)\s*(?:no\.?|number)?\s*[#(]?\s*$", re.I
++)
++_OTHER = re.compile(
++    r"(?:[=≈<>*×÷^]|\b(?:equals|times|version|section|figure|equation|table|example)|等于)$",
++    re.I,
++)
++# "is" also names an exercise ("the one I need is 3.5"), so it marks a value only
++# after a quantity or a one-letter variable.
++_VALUE_IS = re.compile(
++    r"(?:\b(?:the|a|an|its|my|your|their)\s+(?:(?:initial|final|total|average|correct)\s+)?"
++    r"(?:answer|result|value|mass|weight|speed|velocity|acceleration|length|width|height"
++    r"|distance|radius|diameter|area|volume|density|temperature|pressure|force|energy"
++    r"|ratio|probability|average|angle|slope|coefficient|constant|concentration|frequency)"
++    r"|(?<![\w'])(?:pH|pi|π|[b-hj-z]))\s+(?:is|was)$",
++    re.I,
++)
++_VALUE_SHI = re.compile(
++    r"(?:答案|结果|的值|数值|质量|速度|长度|高度|距离|半径|直径|面积|体积|密度|温度|压强|概率|圆周率"
++    r"|(?<![A-Za-z])(?:pH|π|[b-hj-z]))\s*[是为]$",
++    re.I,
++)
++
++
++def _is_measurement(query: str, match: re.Match[str]) -> bool:
++    """Whether a dotted pair is a decimal number rather than an exercise."""
++    if "." not in match[0]:
++        return False
++    before = query[max(0, match.start() - 30) : match.start()]
++    after = query[match.end() : match.end() + 12]
++    if _QUANTITY.match(after):
++        return True
++    if _NAMED.search(before):
++        return False
++    if _AMBIGUOUS.match(after):
++        return True
++    stem = before.rstrip()
++    if _OTHER.search(stem):
++        return True
++    # The suffix test keeps the longer pattern off most of a long list of numbers.
++    if stem.endswith(("是", "为")):
++        return bool(_VALUE_SHI.search(stem))
++    return stem.lower().endswith(("is", "was")) and bool(_VALUE_IS.search(stem))
+
+
+ def _normal(text: str) -> str:
+@@ -59,6 +116,8 @@
+     lookup_request = bool(re.search(r"找|查找|查一下|查下|搜索|lookup|find", query, re.I))
+     if not explicit and not bare and not lookup_request:
+         return [], None
++    if not bare:
++        matches = [match for match in matches if not _is_measurement(query, match)]
+     keys = []
+     for match in matches:
+         key = (int(match[1]), int(match[2]))
+@@ -74,7 +133,7 @@
+     for left, right in zip(matches, matches[1:]):
+         if re.fullmatch(r"\s*(?:到|至|~|～)\s*", query[left.end() : right.start()]):
+             a, b = (int(left[1]), int(left[2])), (int(right[1]), int(right[2]))
+-            if a[0] == b[0] and 0 < b[1] - a[1] < MAX_QUESTIONS:
++            if a in keys and a[0] == b[0] and 0 < b[1] - a[1] < MAX_QUESTIONS:
+                 pos = keys.index(a)
+                 keys[pos : pos + 1] = [(a[0], n) for n in range(a[1], b[1])]
+     kind = (
+diff --git a/deeptutor/agents/question/capability.py b/deeptutor/agents/question/capability.py
+index aa232e9f8093ffe018e12a2cfe97235c3a45af65..0e6164cc66dd3456de0b57882a78dddb5b8a54dc 100644
+--- a/deeptutor/agents/question/capability.py
++++ b/deeptutor/agents/question/capability.py
+@@ -33,7 +33,6 @@
+         from deeptutor.services.llm.config import get_llm_config
+
+         llm_config = get_llm_config()
+-        kb_name = context.knowledge_bases[0] if context.knowledge_bases else None
+         turn_id = str(context.metadata.get("turn_id", "") or context.session_id or "deep-question")
+         i18n = StatusI18n(self.name, context.status_language, module="question")
+
+@@ -141,7 +140,6 @@
+             )
+             pipeline = QuestionPipeline(
+                 language=context.language,
+-                kb_name=kb_name,
+                 enabled_tools=list(context.enabled_tools or []),
+                 runtime_config=runtime_config,
+             )
+@@ -165,7 +163,6 @@
+         await self._run_mimic_mode(
+             context=context,
+             stream=stream,
+-            kb_name=kb_name,
+             output_dir=output_dir,
+             overrides=overrides,
+             history_context=history_context,
+@@ -178,7 +175,6 @@
+         *,
+         context: UnifiedContext,
+         stream: StreamBus,
+-        kb_name: str | None,
+         output_dir,
+         overrides: dict[str, Any],
+         history_context: str,
+@@ -228,7 +224,6 @@
+         )
+         pipeline = QuestionPipeline(
+             language=context.language,
+-            kb_name=kb_name,
+             enabled_tools=list(context.enabled_tools or []),
+             runtime_config=runtime_config,
+         )
+diff --git a/deeptutor/agents/question/pipeline.py b/deeptutor/agents/question/pipeline.py
+index ac903f9129694776f9a6cc608cd07c4c33db7240..472de474616b074164d14365b5c59258e7876f60 100644
+--- a/deeptutor/agents/question/pipeline.py
++++ b/deeptutor/agents/question/pipeline.py
+@@ -32,7 +32,7 @@
+ import logging
+ from pathlib import Path
+ import re
+-from typing import Any
++from typing import TYPE_CHECKING, Any
+
+ from deeptutor.agents._shared.capability_result import emit_capability_result
+ from deeptutor.agents._shared.tool_composition import (
+@@ -87,6 +87,9 @@
+ from deeptutor.services.sandbox import exec_capability_available
+ from deeptutor.utils.json_parser import parse_json_response
+
++if TYPE_CHECKING:
++    from deeptutor.services.rag.pipelines.pageindex.tools import PageIndexToolContext
++
+ logger = logging.getLogger(__name__)
+
+
+@@ -96,6 +99,7 @@
+ STAGE_EXPLORING = "exploring"
+ STAGE_PLANNING = "planning"
+ STAGE_QUIZZING = "quizzing"
++_KB_TOOLS = frozenset({"rag", "kb_files", "knowledge_frontier"})
+
+ LABEL_THINK = "THINK"
+ LABEL_TOOL = "TOOL"
+@@ -406,7 +410,11 @@
+         runtime_config: dict[str, Any] | None = None,
+     ) -> None:
+         self.language = parse_language(language)
++        # The legacy coordinator can still supply a single fallback. A real
++        # turn carries the complete, user-selected scope in UnifiedContext.
+         self.kb_name = (kb_name or "").strip() or None
++        self._rag_kbs = [self.kb_name] if self.kb_name else []
++        self._pageindex_tool_context: dict[str, PageIndexToolContext] | None = None
+         self.enabled_tools = list(enabled_tools or [])
+         self.runtime_config: dict[str, Any] = dict(runtime_config or {})
+
+@@ -517,7 +525,7 @@
+         client = build_openai_client(self.client_config)
+
+         try:
+-            await self._prepare_pageindex_tools()
++            await self._prepare_pageindex_tools(context.knowledge_bases)
+             return await self._run_inner(
+                 context=context,
+                 user_message=user_message,
+@@ -560,7 +568,7 @@
+             "QuestionPipeline.run: lang=%s kb=%s tools=%s requested=%d "
+             "explore_iter=%d quiz_iter/q=%d history=%d mode=%s",
+             self.language,
+-            self.kb_name,
++            context.knowledge_bases or self._rag_kbs,
+             self.enabled_tools,
+             num_questions,
+             self.max_explore_iterations,
+@@ -1663,31 +1671,48 @@
+     # ------------------------------------------------------------------
+     # Tool integration (mirrors chat's policy)
+     # ------------------------------------------------------------------
+-    async def _prepare_pageindex_tools(self) -> None:
++    async def _prepare_pageindex_tools(self, knowledge_bases: list[str] | None = None) -> None:
++        """Partition each attached reference once, keeping workspace-qualified IDs intact."""
+         from deeptutor.modules.catalog import require_module
+
++        selected = dict.fromkeys(
++            name.strip() for name in (knowledge_bases or [self.kb_name]) if name and name.strip()
++        )
++        self._rag_kbs = []
+         self._pageindex_tool_context = None
+-        if not self.kb_name:
++        if not selected:
+             return
+         require_module("knowledge")
+         from deeptutor.services.rag.pipelines.pageindex.tools import (
+             build_pageindex_tool_context,
+         )
+
+-        self._pageindex_tool_context = await build_pageindex_tool_context(
+-            self.kb_name,
+-            base_registry=self.registry,
+-        )
+-        if self._pageindex_tool_context is not None:
+-            self.registry = self._pageindex_tool_context.registry
++        contexts = {}
++        for name in selected:
++            tool_context = await build_pageindex_tool_context(
++                name,
++                base_registry=self.registry,
++                # Two Cloud KBs expose the same SDK method names. Give each
++                # its own binding so source metadata stays with its library.
++                namespace=f"kb{len(contexts) + 1}_" if contexts else "",
++            )
++            if tool_context is None:
++                self._rag_kbs.append(name)
++            else:
++                contexts[name] = tool_context
++                self.registry = tool_context.registry
++        self._pageindex_tool_context = contexts or None
+
+     def _pageindex_tool_names(self) -> list[str]:
+-        tool_context = getattr(self, "_pageindex_tool_context", None)
+-        return [tool.name for tool in tool_context.tools] if tool_context is not None else []
++        return [
++            tool.name
++            for bundle in (self._pageindex_tool_context or {}).values()
++            for tool in bundle.tools
++        ]
+
+     def _mount_flags(self, context: UnifiedContext) -> ToolMountFlags:
+         return ToolMountFlags(
+-            has_kb=bool(self.kb_name and not getattr(self, "_pageindex_tool_context", None)),
++            has_kb=bool(self._rag_kbs),
+             has_sources=bool(self._source_index(context)),
+             has_memory=user_has_memory(),
+             has_notebooks=user_has_notebooks(),
+@@ -1716,7 +1741,6 @@
+
+     def _build_llm_tool_schemas(self, context: UnifiedContext) -> list[dict[str, Any]]:
+         schemas = self.registry.build_openai_schemas(self._resolved_tools(context))
+-        kb_choices = [self.kb_name] if self.kb_name else []
+         source_ids = sorted((self._source_index(context) or {}).keys())
+         for schema in schemas:
+             function = schema.get("function") if isinstance(schema, dict) else None
+@@ -1727,13 +1751,12 @@
+                 continue
+             properties = parameters.get("properties") or {}
+             name = function.get("name")
+-            if name == "rag" and isinstance(properties, dict):
+-                query_schema = properties.get("query")
+-                if isinstance(query_schema, dict):
+-                    query_schema.setdefault("minLength", 1)
++            if name in _KB_TOOLS and isinstance(properties, dict):
++                if name == "rag" and isinstance(properties.get("query"), dict):
++                    properties["query"].setdefault("minLength", 1)
+                 kb_schema = properties.get("kb_name")
+-                if isinstance(kb_schema, dict) and kb_choices:
+-                    kb_schema["enum"] = kb_choices
++                if isinstance(kb_schema, dict) and self._rag_kbs:
++                    kb_schema["enum"] = self._rag_kbs
+             if name == "read_source" and isinstance(properties, dict):
+                 sid_schema = properties.get("source_id")
+                 if isinstance(sid_schema, dict) and source_ids:
+@@ -1759,10 +1782,18 @@
+             context,
+             fallback_task_dir=task_dir,
+         )
+-        if tool_name == "rag":
+-            kwargs.setdefault("mode", "hybrid")
+-            if self.kb_name:
+-                kwargs.setdefault("kb_name", self.kb_name)
++        if tool_name in _KB_TOOLS:
++            # The schema guides a model, but only the runtime can enforce the
++            # turn's scope. An ambiguous call must not silently read KB #1.
++            kwargs["_attached_kb_names"] = self._rag_kbs
++            if len(self._rag_kbs) == 1:
++                kwargs.setdefault("kb_name", self._rag_kbs[0])
++            if tool_name == "rag":
++                # Only the server may resolve the chosen reference to an
++                # on-disk root and a bound retrieval provider.
++                kwargs.pop("kb_base_dir", None)
++                kwargs.pop("provider", None)
++                kwargs.setdefault("mode", "hybrid")
+         elif tool_name in {"reason", "brainstorm"}:
+             kwargs.setdefault("context", context.user_message)
+         elif tool_name == "web_search":
+@@ -1815,36 +1846,48 @@
+         return "- 无" if self.language == "zh" else "- none"
+
+     def _kb_system_note(self) -> str:
+-        if not self.kb_name:
+-            return ""
+-        tool_context = getattr(self, "_pageindex_tool_context", None)
+-        if tool_context is not None:
++        notes = []
++        if self._rag_kbs:
++            names = ", ".join(repr(name) for name in self._rag_kbs)
++            notes.append(
++                f"已挂载知识库：{names}。调用 rag 时，每次从中选一个名称填入 kb_name。"
++                if self.language == "zh"
++                else f"Attached knowledge bases: {names}. Use one of these names as kb_name per rag call."
++            )
++        for name, tool_context in (self._pageindex_tool_context or {}).items():
+             docs = (
+                 "; ".join(
+-                    f"{name} (doc_id: {doc_id})"
+-                    for name, doc_id in sorted(tool_context.documents.items())
++                    f"{document} (doc_id: {doc_id})"
++                    for document, doc_id in sorted(tool_context.documents.items())
+                 )
+                 or "(no indexed documents)"
+             )
+-            tools = ", ".join(self._pageindex_tool_names())
++            tools = ", ".join(tool.name for tool in tool_context.tools)
+             instructions = tool_context.instructions.strip()
+             if self.language == "zh":
+-                return (
+-                    f"已挂载 PageIndex 知识库 {self.kb_name!r}。使用这些工具在当前推理循环中"
+-                    f"阅读文档，不要调用 rag：{tools}。文档：{docs}。"
++                notes.append(
++                    f"已挂载 PageIndex 知识库 {name!r}。请用这些工具读取此库：{tools}。"
++                    f"文档：{docs}。不要用 rag 检索此库。"
+                     + (f"\nPageIndex SDK 阅读说明：\n{instructions}" if instructions else "")
+                 )
+-            return (
+-                f"Attached PageIndex knowledge base: {self.kb_name!r}. Read it inside this "
+-                f"reasoning loop with these tools; do not call rag: {tools}. Documents: {docs}."
+-                + (f"\nPageIndex SDK reading instructions:\n{instructions}" if instructions else "")
++            else:
++                notes.append(
++                    f"Attached PageIndex knowledge base: {name!r}. Read this library with "
++                    f"{tools}. Documents: {docs}. Do not use rag for this library."
++                    + (
++                        f"\nPageIndex SDK reading instructions:\n{instructions}"
++                        if instructions
++                        else ""
++                    )
++                )
++        if len(self._rag_kbs) + len(self._pageindex_tool_context or {}) > 1:
++            notes.append(
++                "按用户指定的范围取材，默认并行检索每个相关知识库，综合各库的有效证据出题。"
++                if self.language == "zh"
++                else "Unless the user narrows the scope, search each relevant library in "
++                "parallel and draw on the evidence from all of them across the quiz."
+             )
+-        if self.language == "zh":
+-            return f"用户已挂载知识库：{self.kb_name}。调用 rag 时，kb_name 必须填这个名称。"
+-        return (
+-            f"Attached knowledge bases: {self.kb_name}. When calling rag, kb_name "
+-            f"must be {self.kb_name!r}."
+-        )
++        return "\n".join(notes)
+
+     # ------------------------------------------------------------------
+     # LLM call helpers
+diff --git a/deeptutor/services/rag/pipelines/pageindex/tools.py b/deeptutor/services/rag/pipelines/pageindex/tools.py
+index 383a5e31ab0841d6247818ad99c661a9bb5057c6..40fe1e4535c6a9097495cb7cb3e0d47fc585e1dc 100644
+--- a/deeptutor/services/rag/pipelines/pageindex/tools.py
++++ b/deeptutor/services/rag/pipelines/pageindex/tools.py
+@@ -79,16 +79,18 @@
+         provider: str,
+         kb_name: str,
+         doc_ids: dict[str, str],
++        namespace: str = "",
+     ) -> None:
+         self._sdk_tool = sdk_tool
+         self.provider_id = provider
+         self._kb_name = kb_name
+         self._doc_ids = doc_ids
++        self._namespace = namespace
+
+     def get_definition(self) -> ToolDefinition:
+         label = "Cloud" if self.provider_id == CLOUD_PROVIDER else "OSS"
+         return ToolDefinition(
+-            name=f"{TOOL_PREFIXES[self.provider_id]}{self._sdk_tool.name}",
++            name=f"{TOOL_PREFIXES[self.provider_id]}{self._namespace}{self._sdk_tool.name}",
+             description=f"[PageIndex {label}: {self._kb_name}] {self._sdk_tool.description}",
+             raw_parameters=dict(self._sdk_tool.params_json_schema),
+         )
+@@ -191,6 +193,7 @@
+     kb_base_dir: str,
+     *,
+     provider: str,
++    namespace: str = "",
+ ) -> PageIndexSDKToolBundle:
+     """Build one KB's read-only SDK tools without exposing their transport."""
+
+@@ -212,6 +215,7 @@
+                     provider=provider,
+                     kb_name=kb_name,
+                     doc_ids=documents,
++                    namespace=namespace,
+                 )
+                 for tool in sdk_tools
+             ),
+@@ -226,6 +230,7 @@
+     kb_name: str | None,
+     *,
+     base_registry: ToolLookup,
++    namespace: str = "",
+ ) -> PageIndexToolContext | None:
+     """Resolve one PageIndex KB into tools for an existing workflow loop."""
+     if not kb_name:
+@@ -237,7 +242,9 @@
+     base_dir = str(resource.base_dir)
+     provider = resolve_bound_provider(base_dir, resource.name)
+     if provider in {CLOUD_PROVIDER, OSS_PROVIDER}:
+-        bundle = await build_sdk_tool_bundle(resource.name, base_dir, provider=provider)
++        bundle = await build_sdk_tool_bundle(
++            resource.name, base_dir, provider=provider, namespace=namespace
++        )
+         registry = ScopedToolRegistry(base=base_registry, overlay=bundle.tools)
+         return PageIndexToolContext(
+             provider=provider,
+diff --git a/deeptutor/tools/builtin/__init__.py b/deeptutor/tools/builtin/__init__.py
+index 14e233e17162e232b9999c5755f2d8be94983183..018b3e752d9f526038c8f2a4c04ba39afc160295 100644
+--- a/deeptutor/tools/builtin/__init__.py
++++ b/deeptutor/tools/builtin/__init__.py
+@@ -518,6 +518,7 @@
+                 "event_sink",
+                 "_vision_supported",
+                 "presentation",
++                "_attached_kb_names",
+                 "_mastery_source_context",
+                 "_present_mastery_sources",
+                 TOOL_EVENT_PROJECTION,

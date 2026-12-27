@@ -1524,6 +1524,45 @@ class TestImportFromBook:
 # -- POST /progress/{book_id}/generate-from-notebook ----------------------
 
 
+@patch("deeptutor.services.llm.complete", new_callable=AsyncMock)
+def test_reading_prompt_reaches_the_last_page_but_notebook_keeps_its_limit(
+    complete, tmp_path, client, monkeypatch
+):
+    from deeptutor.reading.catalog_store import ReadingCatalogStore
+    from deeptutor.reading.store import ReadingStore
+
+    root = tmp_path / "reading"
+    catalog = ReadingCatalogStore(root)
+    manifest = ReadingStore(root).ingest_units(
+        "f" * 16,
+        filename="book.md",
+        unit="page",
+        units=["Intro " * 2000, "Middle " * 1000, "Final lesson <test>"],
+    )
+    catalog.register_manifest(manifest)
+    workspace = catalog.create_workspace("Plan", [manifest.material_id])
+    monkeypatch.setattr("deeptutor.reading.knowledge_capture.ReadingCatalogStore", lambda: catalog)
+    complete.return_value = json.dumps(
+        {"modules": [{"name": "Book", "knowledge_points": [{"name": "Reading"}]}]}
+    )
+    prefix = "/api/mastery-paths/progress/"
+    resp = client.post(
+        prefix + "reading/generate-from-reading", json={"workspace_id": workspace.workspace_id}
+    )
+    assert resp.status_code == 200
+    prompt = complete.await_args.kwargs["prompt"]
+    assert "[page 1] Intro" in prompt and "[page 3] Final lesson &lt;test&gt;" in prompt
+    resp = client.post(
+        prefix + "note/generate-from-notebook",
+        json={
+            "notebook_id": "reading:fake",
+            "records": [{"id": "r1", "type": "reading", "output": "X" * 500 + "hidden-tail"}],
+        },
+    )
+    assert resp.status_code == 200
+    assert "hidden-tail" not in complete.await_args.kwargs["prompt"]
+
+
 class TestGenerateFromNotebook:
     def test_missing_records_returns_400(self, client):
         resp = client.post(

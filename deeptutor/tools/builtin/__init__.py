@@ -518,6 +518,7 @@ class RAGTool(_PromptHintsMixin, BaseTool):
                 "event_sink",
                 "_vision_supported",
                 "presentation",
+                "_attached_kb_names",
                 "_mastery_source_context",
                 "_present_mastery_sources",
                 TOOL_EVENT_PROJECTION,

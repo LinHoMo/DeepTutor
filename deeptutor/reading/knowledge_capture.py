@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
+import re
 from typing import Any, Sequence
 
 from deeptutor.reading.catalog_store import ReadingCatalogStore
@@ -123,6 +127,118 @@ def send_workspace_to_notebook(
     return {**result, "notes": notes.to_dict()}
 
 
+_IMAGE = re.compile(r"\[(?:图片|image)\s+\d+(?:\s*:\s*[^\]\n]+)?\]", re.I)
+_TOC_LINE = re.compile(r"[.．…·]{3,}\s*(\d{1,5})\s*$")
+_CHAPTER = re.compile(r"第\s*[一二三四五六七八九十百零〇\d]+\s*[讲章篇]|chapter\s+\d+\b", re.I)
+
+
+def _printed_chapters(read: Callable[[int], str], count: int) -> dict[int, str]:
+    """Accept a printed contents offset only when body page numbers corroborate it."""
+    entries = {}
+    offsets = Counter()
+    for locator in range(1, min(count, 24) + 1):
+        lines = read(locator).strip().splitlines()
+        if not lines:
+            continue
+        for line in lines:
+            match = _TOC_LINE.search(line)
+            if match and _CHAPTER.match(line.lstrip()):
+                entries[int(match[1])] = line[: match.start()].strip()
+        if entries and not any(_TOC_LINE.search(line) for line in lines):
+            for edge in {lines[0].strip(), lines[-1].strip()}:
+                if re.fullmatch(r"[0-9]{1,5}", edge):
+                    offsets[locator - int(edge)] += 1
+    if len(entries) < 2 or not offsets:
+        return {}
+    offset, votes = offsets.most_common(1)[0]
+    if votes < 2 or list(offsets.values()).count(votes) != 1:
+        return {}
+    chapters = {page + offset: title for page, title in entries.items()}
+    if min(chapters) < 1 or max(chapters) > count:
+        return {}
+    return chapters
+
+
+def _spread(locators: Sequence[int], size: int) -> list[int]:
+    if len(locators) <= size:
+        return list(locators)
+    if size == 1:
+        return [locators[0]]
+    return [locators[round(i * (len(locators) - 1) / (size - 1))] for i in range(size)]
+
+
+def _planning_excerpt(store: ReadingStore, material_id: str, budget: int) -> str:
+    manifest = store.manifest(material_id)
+    count = manifest.unit_count
+
+    @lru_cache(maxsize=32)
+    def read(locator: int) -> str:
+        return store.unit_text(material_id, locator)
+
+    chapters = {
+        entry.locator: entry.title
+        for entry in store.outline(material_id)
+        if not entry.synthesised
+        and entry.level == 1
+        and 1 <= entry.locator <= count
+        and not re.fullmatch(r"第\s*\d+\s*[-–—至]\s*\d+\s*页", entry.title.strip())
+    }
+    if count < 1:
+        raise ReadingError(f"{manifest.title}: no readable units. Extract text or run OCR first.")
+    if len(chapters) < 2 and manifest.unit == "page":
+        chapters = _printed_chapters(read, count)
+
+    # Bound random reads even on a long scanned book. Keep the last chapter in scope.
+    slots = max(1, min(32, budget // 54))
+    if len(chapters) >= 2:
+        starts = sorted(chapters)
+        ends = dict(zip(starts, [*starts[1:], count + 1], strict=True))
+        targets = _spread(starts, slots)
+    else:
+        targets = _spread(range(1, count + 1), slots)
+        ends = dict(zip(targets, [*targets[1:], count + 1], strict=True))
+
+    samples = []
+    gaps = []
+    for start in targets:
+        stop = ends[start]
+        candidates = list(range(start, min(start + 3, stop)))
+        candidates.extend(_spread(range(start + 3, stop), 3))
+        for locator in candidates:
+            lines = _IMAGE.sub(" ", read(locator)).strip().splitlines()
+            if manifest.unit == "page":
+                lines = [line for line in lines if not _TOC_LINE.search(line)]
+                if lines and lines[0].strip().isdigit():
+                    lines.pop(0)
+            text = " ".join(" ".join(lines).split())
+            if not text or text.replace(" ", "").lower() in {"目录", "contents", "tableofcontents"}:
+                continue
+            title = chapters.get(start, "").strip()
+            label = f"[{manifest.unit} {locator}] "
+            samples.append((label, title, text))
+            break
+        else:
+            gaps.append(str(start))
+    if not samples:
+        raise ReadingError(f"{manifest.title}: no readable samples. Extract text or run OCR first.")
+
+    header = ""
+    if gaps:
+        header = f"[No text sampled at {manifest.unit}: {', '.join(gaps)}]\n"
+    remaining = budget - len(header) - len(samples) + 1
+    chunks = []
+    for index, (label, title, text) in enumerate(samples):
+        available = remaining // (len(samples) - index) - len(label)
+        if available < 1:
+            raise ReadingError("The reading excerpt limit is too small for source labels.")
+        if title and not text.startswith(title) and available >= 20:
+            text = f"{title[: min(80, available // 3)]} — {text}"
+        chunk = label + text[:available]
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    return header + "\n".join(chunks)
+
+
 def mastery_source_records(
     workspace_id: str,
     *,
@@ -130,6 +246,7 @@ def mastery_source_records(
     catalog: ReadingCatalogStore | None = None,
     reading_store: ReadingStore | None = None,
     max_chars_per_material: int = 12_000,
+    max_total_chars: int | None = None,
 ) -> list[dict[str, str]]:
     """Build bounded, source-labelled inputs for Mastery Path generation."""
     catalog = catalog or ReadingCatalogStore()
@@ -148,22 +265,17 @@ def mastery_source_records(
 
     tabs = {tab.material.material_id: tab for tab in workspace.tabs}
     records: list[dict[str, str]] = []
-    for material_id in selected[:20]:
-        manifest = reading_store.manifest(material_id)
-        chunks: list[str] = []
-        remaining = max(500, max_chars_per_material)
-        for locator, text in reading_store.iter_units(material_id):
-            block = f"[{manifest.unit} {locator}] {text.strip()}"
-            chunks.append(block[:remaining])
-            remaining -= len(chunks[-1])
-            if remaining <= 0:
-                break
+    selected = selected[:20]
+    budget = max_chars_per_material
+    if max_total_chars is not None and selected:
+        budget = min(budget, max_total_chars // len(selected))
+    for material_id in selected:
         records.append(
             {
                 "id": material_id,
                 "type": "reading",
                 "title": tabs[material_id].material.title,
-                "output": "\n\n".join(chunks),
+                "output": _planning_excerpt(reading_store, material_id, budget),
             }
         )
     return records
