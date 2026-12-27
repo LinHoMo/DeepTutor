@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import os
+import socket
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -123,8 +124,19 @@ class Handler(BaseHTTPRequestHandler):
         self.log_message("embedded %d text(s) in %.2fs", len(texts), time.time() - started)
 
 
+class EmbeddingServer(ThreadingHTTPServer):
+    # Windows SO_REUSEADDR lets two live servers share one port.
+    if sys.platform == 'win32':
+        allow_reuse_address = False
+
+    def server_bind(self):
+        if sys.platform == 'win32':
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
+
+
 def main() -> None:
-    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    server = EmbeddingServer((HOST, PORT), Handler)
     server.daemon_threads = True
     try:
         print(f"DeepTutor local embedding service ready on http://{HOST}:{PORT}/v1/embeddings ({MODEL_NAME})", flush=True)

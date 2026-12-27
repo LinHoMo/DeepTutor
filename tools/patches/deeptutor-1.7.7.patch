@@ -2052,3 +2052,130 @@ index 0d6f97b045e29d47913461403f88eb1402b3c861..dfd0628b0c07006207f05cbc1c0eb35c
          return outcome
 
      def stage_import(self, filename: str, target: str, questions: list[dict]) -> str:
+diff --git a/deeptutor/services/calendar/layers.py b/deeptutor/services/calendar/layers.py
+index da00e7321c75bd3c520c35155c525fe6c8e7b207..fc3f6f46efbc82860a09d1274220182e3511f406 100644
+--- a/deeptutor/services/calendar/layers.py
++++ b/deeptutor/services/calendar/layers.py
+@@ -79,7 +79,14 @@
+     with practice.connect() as db:
+         # SQL fragments are local constants; both time bounds use parameters.
+         for row in db.execute(
+-            f"SELECT {_DUE_AT_SQL} AS due FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id LEFT JOIN practice_review_state r ON r.entry_id=n.id WHERE {scope} AND {_DUE_AT_SQL}>=? AND {_DUE_AT_SQL}<?",  # nosec B608
++            f"""
++            SELECT {_DUE_AT_SQL} AS due
++            FROM notebook_entries n
++            LEFT JOIN sessions s ON s.id=n.session_id
++            LEFT JOIN practice_review_state r ON r.entry_id=n.id
++            LEFT JOIN practice_retests d ON d.root_id=n.id
++            WHERE {scope} AND {_DUE_AT_SQL}>=? AND {_DUE_AT_SQL}<?
++            """,  # nosec B608
+             (lo, hi),
+         ):
+             review(row[0]).practice += 1
+diff --git a/deeptutor/runtime/launcher.py b/deeptutor/runtime/launcher.py
+index b814beee6aef3d0aa04c7082f21f79f48effefec..cb5d4f05ea4116efd5a18b333b7f10b55b702d64 100644
+--- a/deeptutor/runtime/launcher.py
++++ b/deeptutor/runtime/launcher.py
+@@ -1298,6 +1298,27 @@
+         return
+
+
++def _detached_process_alive(state: dict[str, Any] | None) -> bool:
++    """A recycled PID cannot own an earlier launcher's state file."""
++    if not state:
++        return False
++    pid = _coerce_pid(state.get("pid"))
++    if pid is None or not _is_pid_alive(pid):
++        return False
++    started = state.get("started_at")
++    if not isinstance(started, (int, float)) or started <= 0:
++        return True  # Legacy state only recorded a PID.
++
++    import psutil
++
++    try:
++        return psutil.Process(pid).create_time() <= started + 1
++    except psutil.NoSuchProcess:
++        return False
++    except psutil.AccessDenied:
++        return True
++
++
+ def _launch_detached(
+     runtime_home: Path,
+     *,
+@@ -1309,7 +1330,7 @@
+     paths = _detached_launcher_paths(runtime_home)
+     existing = _read_detached_state(paths)
+     existing_pid = _coerce_pid(existing.get("pid")) if existing is not None else None
+-    if _is_pid_alive(existing_pid):
++    if _detached_process_alive(existing):
+         _log(_t("start.detached_already_running", pid=existing_pid, log=paths.log))
+         return
+
+@@ -1412,7 +1433,7 @@
+     state = _read_detached_state(paths)
+     token = str(state.get("token") or "") if state is not None else ""
+     pid = _coerce_pid(state.get("pid")) if state is not None else None
+-    if not token or not _is_pid_alive(pid):
++    if not token or not _detached_process_alive(state):
+         paths.state.unlink(missing_ok=True)
+         paths.stop.unlink(missing_ok=True)
+         _log(_t("stop.not_running"))
+@@ -1424,7 +1445,7 @@
+     deadline = time.monotonic() + timeout
+     while time.monotonic() < deadline:
+         current = _read_detached_state(paths)
+-        if current is None or current.get("token") != token or not _is_pid_alive(pid):
++        if current is None or current.get("token") != token or not _detached_process_alive(current):
+             _clear_detached_runtime(paths, token)
+             _log(_t("stop.complete"))
+             return True
+diff --git a/deeptutor/services/calendar/layers.py b/deeptutor/services/calendar/layers.py
+index fc3f6f46efbc82860a09d1274220182e3511f406..87b91a731ada0bbdd7e78d2902d7ef96deccae8b 100644
+--- a/deeptutor/services/calendar/layers.py
++++ b/deeptutor/services/calendar/layers.py
+@@ -33,7 +33,8 @@
+     lo, hi = start.timestamp(), end.timestamp()
+
+     def day(ts):
+-        return datetime.fromtimestamp(ts, tz).date().isoformat()
++        # Float timestamps immediately before midnight can round into tomorrow.
++        return datetime.fromtimestamp(math.floor(ts), tz).date().isoformat()
+
+     reviews, footprints = {}, {}
+
+diff --git a/deeptutor/services/practice/scheduler.py b/deeptutor/services/practice/scheduler.py
+index 881e3c3cc779f2e9850971cb0f58d979f8486e6d..0b81a94ac50f08a31f9086ea6e4a328c51314ede 100644
+--- a/deeptutor/services/practice/scheduler.py
++++ b/deeptutor/services/practice/scheduler.py
+@@ -10,6 +10,7 @@
+ from __future__ import annotations
+
+ from datetime import datetime, time, timedelta
++import math
+ from typing import Literal
+ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+@@ -22,7 +23,7 @@
+         zone = ZoneInfo(timezone)
+     except (ZoneInfoNotFoundError, ValueError) as exc:
+         raise ValueError("Unknown timezone") from exc
+-    today = datetime.fromtimestamp(now, zone).date()
++    today = datetime.fromtimestamp(math.floor(now), zone).date()
+     # Construct both midnights: a local day is not necessarily 24 hours (DST).
+     return (
+         datetime.combine(today, time.min, zone).timestamp(),
+diff --git a/deeptutor/services/practice/storage.py b/deeptutor/services/practice/storage.py
+index dfd0628b0c07006207f05cbc1c0eb35c240895ff..b9fcf8e6bfc5105552155d4882f10856f168cb54 100644
+--- a/deeptutor/services/practice/storage.py
++++ b/deeptutor/services/practice/storage.py
+@@ -147,7 +147,7 @@
+                 SELECT COUNT(*) AS total,
+                     COALESCE(SUM(r.is_mistake = 1), 0) AS mistakes,
+                     COALESCE(SUM({_DUE_AT_SQL} <= ?), 0) AS due,
+-                    COALESCE(SUM({_DUE_AT_SQL} <= ?), 0) AS overdue,
++                    COALESCE(SUM({_DUE_AT_SQL} < ?), 0) AS overdue,
+                     MIN({_DUE_AT_SQL}) AS next_due_at
+                 FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
+                 LEFT JOIN practice_review_state r ON r.entry_id = n.id

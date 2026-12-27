@@ -6,4 +6,4 @@ Set sh = CreateObject("WScript.Shell")
 If WScript.Arguments.Count < 1 Then WScript.Quit 2
 scriptPath = WScript.Arguments(0)
 cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File """ & scriptPath & """"
-sh.Run cmd, 0, False
+WScript.Quit sh.Run(cmd, 0, True)

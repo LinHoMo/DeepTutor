@@ -147,7 +147,7 @@ class PracticeStore:
                 SELECT COUNT(*) AS total,
                     COALESCE(SUM(r.is_mistake = 1), 0) AS mistakes,
                     COALESCE(SUM({_DUE_AT_SQL} <= ?), 0) AS due,
-                    COALESCE(SUM({_DUE_AT_SQL} <= ?), 0) AS overdue,
+                    COALESCE(SUM({_DUE_AT_SQL} < ?), 0) AS overdue,
                     MIN({_DUE_AT_SQL}) AS next_due_at
                 FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
                 LEFT JOIN practice_review_state r ON r.entry_id = n.id

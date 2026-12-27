@@ -18,6 +18,7 @@ SHARED = (
     "tools/sync_deeptutor.py",
     "tools/patches/deeptutor-1.7.7.patch",
     "tools/healthcheck.ps1",
+    "tools/healthcheck.py",
     "tools/run_hidden.vbs",
     "tools/memory_consolidate.ps1",
     "tools/apply_voice.py",
@@ -75,7 +76,7 @@ def sync(site: Path, apply: bool) -> None:
     changes = re.split(r"(?m)(?=^diff --git )", PATCH.read_text(encoding="utf-8"))[1:]
     if not changes:
         raise SystemExit("Missing patch entries")
-    expected = {}
+    chains = {}
     pending = []
     for change in changes:
         header = re.match(
@@ -89,20 +90,25 @@ def sync(site: Path, apply: bool) -> None:
         target = site / name
         if bool(new_file) != (before == "0" * 40):
             raise SystemExit(f"Invalid file mode: {name}")
-        if target in expected or target.is_symlink() or target.resolve() != target:
+        if target.is_symlink() or target.resolve() != target:
             raise SystemExit(f"Missing or invalid package file: {name}")
-        expected[target] = after
-        if new_file and not target.exists():
-            pending.append(change)
+        steps = chains.setdefault(target, [])
+        if steps and steps[-1][1] != before:
+            raise SystemExit(f"Discontinuous patch history: {name}")
+        steps.append((before, after, change))
+
+    # A deployment can already have a previous revision of the same patch.
+    for target, steps in chains.items():
+        current = blob(target.read_bytes()) if target.is_file() else "0" * 40
+        if current == steps[-1][1]:
             continue
-        if not target.is_file():
-            raise SystemExit(f"Missing or invalid package file: {name}")
-        current = blob(target.read_bytes())
-        if current == before:
-            pending.append(change)
-        elif current != after:
-            raise SystemExit(f"Local edits or incompatible wheel: {name}")
-    print(f"DeepTutor {VERSION}  files={len(expected)}  pending={len(pending)}")
+        for index, (before, _, _) in enumerate(steps):
+            if current == before:
+                pending.append("".join(step[2] for step in steps[index:]))
+                break
+        else:
+            raise SystemExit(f"Local edits or incompatible wheel: {target.relative_to(site)}")
+    print(f"DeepTutor {VERSION}  files={len(chains)}  pending={len(pending)}")
     if not pending:
         return
     if not apply:
@@ -113,8 +119,8 @@ def sync(site: Path, apply: bool) -> None:
     patch = "".join(pending).encode("utf-8")
     for args in (["--check"], []):
         subprocess.run([*command, *args, "-"], cwd=ROOT, input=patch, check=True)
-    for target, digest in expected.items():
-        if blob(target.read_bytes()) != digest:
+    for target, steps in chains.items():
+        if blob(target.read_bytes()) != steps[-1][1]:
             raise SystemExit(f"Verification failed: {target}")
     print("Verified. Restart the backend to load the changes.")
 

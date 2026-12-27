@@ -10,6 +10,7 @@ events are retained so a future scheduler can replay them without losing evidenc
 from __future__ import annotations
 
 from datetime import datetime, time, timedelta
+import math
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -22,7 +23,7 @@ def day_bounds(timezone: str, now: float) -> tuple[float, float]:
         zone = ZoneInfo(timezone)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ValueError("Unknown timezone") from exc
-    today = datetime.fromtimestamp(now, zone).date()
+    today = datetime.fromtimestamp(math.floor(now), zone).date()
     # Construct both midnights: a local day is not necessarily 24 hours (DST).
     return (
         datetime.combine(today, time.min, zone).timestamp(),
