@@ -2,10 +2,13 @@
 # Registered as a scheduled task every 5 minutes (also safe to run by hand).
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
-if (Test-Path -LiteralPath (Join-Path $root 'data\.usb-copy.lock')) {
-    $backupPid = Get-Content -LiteralPath (Join-Path $root 'data\.usb-copy.lock') -First 1
-    if ($backupPid -and (Get-Process -Id $backupPid -ErrorAction SilentlyContinue)) { return }
+function Test-BackupActive {
+    $lock = Join-Path $root 'data\.usb-copy.lock'
+    if (-not (Test-Path -LiteralPath $lock)) { return $false }
+    $backupPid = Get-Content -LiteralPath $lock -First 1 -ErrorAction SilentlyContinue
+    return ($backupPid -and (Get-Process -Id $backupPid -ErrorAction SilentlyContinue))
 }
+if (Test-BackupActive) { return }
 $logDir = Join-Path $root 'data\logs'
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $log = Join-Path $logDir 'healthcheck.log'
@@ -48,6 +51,7 @@ if (-not (Test-Http 'http://127.0.0.1:8791/health' 4)) {
 $apiOk = Test-Http 'http://127.0.0.1:8001/api/system/status' 5
 $webOk = Test-Http 'http://127.0.0.1:3782/' 5
 if (-not ($apiOk -and $webOk)) {
+    if (Test-BackupActive) { return }
     Write-Log ("web DOWN (api=$apiOk web=$webOk) -> restarting launcher")
     $exe = Join-Path $root '.venv\Scripts\deeptutor.exe'
     Start-Process -FilePath $exe -ArgumentList @('start', '--home', "`"$root`"", '--detach', '--no-browser') -WindowStyle Hidden

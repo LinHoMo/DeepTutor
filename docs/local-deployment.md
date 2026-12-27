@@ -26,10 +26,10 @@ uv pip check --python .venv/Scripts/python.exe
 | 中文语音转写 | 127.0.0.1 端口 8791 | 将模型和词表放到 `models/sensevoice/`，运行 `python tools/stt_server.py` |
 | Web 与 API | 端口 3782 和 8001 | 在部署目录运行 `./.venv/Scripts/deeptutor.exe start --detach --no-browser` |
 
-语音服务需要 `model.int8.onnx` 和 `tokens.txt`，模型名称为 `sensevoice-small`。使用 1.7.7 打包版网页时，首次解压后运行 `./.venv/Scripts/python.exe tools/apply_voice.py` 并刷新页面。浏览器无法直接录音时，可以选择音频文件转写。
+语音服务需要 `model.int8.onnx` 和 `tokens.txt`，模型名称为 `sensevoice-small`。使用 1.7.7 打包版网页时，先运行 `./.venv/Scripts/python.exe tools/apply_voice.py --prepare` 准备网页缓存，再启动 Web。浏览器无法直接录音时，可以选择音频文件转写。
 
 **源码改动**
 
-阅读工作区按章节或分散页码取样，保留出处并标出采样缺口。学习路径使用现有单份和总字数设置，普通笔记沿用每条 500 字符的限制。
+从阅读工作区生成掌握路径时，默认按工作区顺序取材，接口也可显式选择资料。每次最多 100 份，超过时提示缩小范围。各份资料均分正文总字符预算，默认总计 24,000 字符，单份最多 4,000 字符。生成规划时按章节或分散页码取样，保留出处并标出采样缺口。逐章精读可按页码回到原文。普通笔记沿用前 20 条、每条 500 字符的限制。
 
 题号识别参考 XAE-A-Xii 的 [#3895](https://github.com/HKUDS/DeepTutor/pull/3895)。复习间隔参考 clean99 的 [#4018](https://github.com/HKUDS/DeepTutor/pull/4018)，并兼容缺失时间的旧记录。多库出题适配了 greenhand-fjm 的 [#3917](https://github.com/HKUDS/DeepTutor/pull/3917) 中的知识库选择与来源处理。

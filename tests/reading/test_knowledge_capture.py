@@ -113,7 +113,10 @@ def test_reading_planner_calibrates_printed_pages_and_keeps_late_lessons(tmp_pat
 def test_unreadable_pages_are_reported_and_scope_is_checked(tmp_path):
     reading = ReadingStore(tmp_path)
     catalog = ReadingCatalogStore(tmp_path)
-    for key, units in [("a", ["[图片 1: a.jpg]", "Body"]), ("b", ["[图片 2: b.jpg]"])]:
+    for key, units in [
+        ("a", ["[图片 1: a.jpg]", "Body"]),
+        ("b", ["[图片 2: b.jpg]", "（图版或空白页，见原书）", "（本页 OCR 未识别出文字）"]),
+    ]:
         manifest = reading.ingest_units(key * 16, filename=key + ".pdf", unit="page", units=units)
         catalog.register_manifest(manifest)
     workspace = catalog.create_workspace("Plan", ["a" * 16, "b" * 16])

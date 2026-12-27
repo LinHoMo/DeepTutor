@@ -4,7 +4,7 @@ Includes changes from HKUDS/DeepTutor PRs #3895 (XAE-A-Xii), #4018 (clean99)
 and the multi-library portion of #3917 (greenhand-fjm), under Apache-2.0.
 
 diff --git a/deeptutor/reading/knowledge_capture.py b/deeptutor/reading/knowledge_capture.py
-index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568894edddc 100644
+index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..20a50374276589f367ed1d7f5fa29648fa496f44 100644
 --- a/deeptutor/reading/knowledge_capture.py
 +++ b/deeptutor/reading/knowledge_capture.py
 @@ -2,7 +2,11 @@
@@ -19,11 +19,15 @@ index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568
  from typing import Any, Sequence
 
  from deeptutor.reading.catalog_store import ReadingCatalogStore
-@@ -123,6 +127,118 @@
+@@ -123,6 +127,122 @@
      return {**result, "notes": notes.to_dict()}
 
 
-+_IMAGE = re.compile(r"\[(?:图片|image)\s+\d+(?:\s*:\s*[^\]\n]+)?\]", re.I)
++MAX_MASTERY_MATERIALS = 100
++_PLACEHOLDER = re.compile(
++    r"\[(?:图片|image)\s+\d+(?:\s*:\s*[^\]\n]+)?\]|（图版或空白页，见原书）|（本页 OCR 未识别出文字）",
++    re.I,
++)
 +_TOC_LINE = re.compile(r"[.．…·]{3,}\s*(\d{1,5})\s*$")
 +_CHAPTER = re.compile(r"第\s*[一二三四五六七八九十百零〇\d]+\s*[讲章篇]|chapter\s+\d+\b", re.I)
 +
@@ -101,7 +105,7 @@ index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568
 +        candidates = list(range(start, min(start + 3, stop)))
 +        candidates.extend(_spread(range(start + 3, stop), 3))
 +        for locator in candidates:
-+            lines = _IMAGE.sub(" ", read(locator)).strip().splitlines()
++            lines = _PLACEHOLDER.sub(" ", read(locator)).strip().splitlines()
 +            if manifest.unit == "page":
 +                lines = [line for line in lines if not _TOC_LINE.search(line)]
 +                if lines and lines[0].strip().isdigit():
@@ -138,7 +142,7 @@ index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568
  def mastery_source_records(
      workspace_id: str,
      *,
-@@ -130,6 +246,7 @@
+@@ -130,6 +250,7 @@
      catalog: ReadingCatalogStore | None = None,
      reading_store: ReadingStore | None = None,
      max_chars_per_material: int = 12_000,
@@ -146,7 +150,7 @@ index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568
  ) -> list[dict[str, str]]:
      """Build bounded, source-labelled inputs for Mastery Path generation."""
      catalog = catalog or ReadingCatalogStore()
-@@ -148,22 +265,17 @@
+@@ -148,28 +269,25 @@
 
      tabs = {tab.material.material_id: tab for tab in workspace.tabs}
      records: list[dict[str, str]] = []
@@ -160,7 +164,8 @@ index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568
 -            remaining -= len(chunks[-1])
 -            if remaining <= 0:
 -                break
-+    selected = selected[:20]
++    if len(selected) > MAX_MASTERY_MATERIALS:
++        raise ReadingError(f"Choose at most {MAX_MASTERY_MATERIALS} materials for one path.")
 +    budget = max_chars_per_material
 +    if max_total_chars is not None and selected:
 +        budget = min(budget, max_total_chars // len(selected))
@@ -175,16 +180,38 @@ index 49c3e676ff6057ee7ee35e8b6e6558e76321c64a..9b75099e5a80b2658113aad8bceee568
              }
          )
      return records
+
+
+ __all__ = [
++    "MAX_MASTERY_MATERIALS",
+     "OrganizedReadingNotes",
+     "mastery_source_records",
+     "organize_workspace_notes",
 diff --git a/deeptutor/api/routers/mastery_path.py b/deeptutor/api/routers/mastery_path.py
-index ab54299edd224114014eb150287947a870add9a4..5e52c63e0c435f800b990cc753c694bfc688901f 100644
+index ab54299edd224114014eb150287947a870add9a4..ae93743e090634f2ac963702638b0bce677ca691 100644
 --- a/deeptutor/api/routers/mastery_path.py
 +++ b/deeptutor/api/routers/mastery_path.py
-@@ -1512,16 +1512,22 @@
+@@ -37,6 +37,7 @@
+ from deeptutor.learning.service import LearningService
+ from deeptutor.learning.storage import LearningConflictError, LearningStore
+ from deeptutor.learning.topic_generation import MAX_MODULE_LIMIT
++from deeptutor.reading.knowledge_capture import MAX_MASTERY_MATERIALS, mastery_source_records
+ from deeptutor.services.settings.interface_settings import get_response_language
+ from deeptutor.services.workspace.knowledge import knowledge_base_ref_available
+ from deeptutor.utils.json_parser import parse_json_response
+@@ -1506,22 +1507,28 @@
+
+ class GenerateFromReadingRequest(BaseModel):
+     workspace_id: str
+-    material_ids: list[str] = Field(default_factory=list, max_length=20)
++    material_ids: list[str] = Field(default_factory=list, max_length=MAX_MASTERY_MATERIALS)
+
+
  @router.post("/progress/{book_id}/generate-from-notebook")
  async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest):
      _validate_book_id(book_id)
 -    if not body.records:
-+    return await _generate_from_records(book_id, body.records, excerpt_limit=500)
++    return await _generate_from_records(book_id, body.records[:20], excerpt_limit=500)
 +
 +
 +async def _generate_from_records(
@@ -201,17 +228,18 @@ index ab54299edd224114014eb150287947a870add9a4..5e52c63e0c435f800b990cc753c694bf
 +            "output": html.escape(r.output[:excerpt_limit], quote=False),
          }
 -        for r in body.records[:20]
-+        for r in records[:20]
++        for r in records
      ]
      records_json = json.dumps(records_data, ensure_ascii=False)
      from deeptutor.services.llm import complete
-@@ -1589,13 +1595,18 @@
+@@ -1589,13 +1596,17 @@
  @router.post("/progress/{book_id}/generate-from-reading")
  async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
      """Create a mastery curriculum from a private reading workspace."""
+-    from deeptutor.reading.knowledge_capture import mastery_source_records
+-
 +    from deeptutor.config.settings import limits
-     from deeptutor.reading.knowledge_capture import mastery_source_records
-
++
 +    _validate_book_id(book_id)
 +    caps = limits.topic_generation
      try:

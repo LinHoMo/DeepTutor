@@ -1,5 +1,7 @@
-"""Patch the packaged 1.7.7 runtime cache after DeepTutor extracts the web bundle."""
+"""Prepare the DeepTutor 1.7.7 chat bundle in the deployment's writable cache."""
+import argparse
 import hashlib
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -18,7 +20,27 @@ def write_if_changed(path, data):
     temp.replace(path)
 
 
+def prepare_cache():
+    # Reuse the same cache key and placeholder expansion as the packaged launcher.
+    os.environ['DEEPTUTOR_HOME'] = str(ROOT)
+    from deeptutor.runtime.launcher import _copy_packaged_web_if_needed, _packaged_web_dir
+    from deeptutor.services.config import export_runtime_settings_to_env, load_auth_settings, load_launch_settings
+
+    package = _packaged_web_dir()
+    if not package or not (package / '.next/static/chunks' / ORIGINAL).is_file():
+        raise RuntimeError('Expected DeepTutor Web 1.7.7')
+    port = load_launch_settings(ROOT).backend_port
+    env = export_runtime_settings_to_env(overwrite=True)
+    base = env.get('NEXT_PUBLIC_API_BASE_EXTERNAL') or env.get('NEXT_PUBLIC_API_BASE')
+    _copy_packaged_web_if_needed(package, home=ROOT, api_base=base or f'http://127.0.0.1:{port}',
+                                 auth_enabled=bool(load_auth_settings()['enabled']))
+
+
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--prepare', action='store_true', help='Initialize or refresh the cache before starting Web')
+    if parser.parse_args().prepare:
+        prepare_cache()
     source = (CHUNKS / ORIGINAL).read_text('utf8')
     voice = Path(__file__).with_name('voice_input.js').read_text('utf8')
     if source.count('let rI=function(e)') != 1 or source.count('rI.error&&') != 1:

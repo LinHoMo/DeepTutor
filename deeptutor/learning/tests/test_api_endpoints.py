@@ -1563,6 +1563,37 @@ def test_reading_prompt_reaches_the_last_page_but_notebook_keeps_its_limit(
     assert "hidden-tail" not in complete.await_args.kwargs["prompt"]
 
 
+@patch("deeptutor.services.llm.complete", new_callable=AsyncMock)
+def test_large_reading_workspace_preserves_all_requested_sources(
+    complete, tmp_path, client, monkeypatch
+):
+    from deeptutor.reading import ReadingCatalogStore, ReadingStore
+
+    catalog = ReadingCatalogStore(tmp_path)
+    reading = ReadingStore(tmp_path)
+    ids = [f"{i:016x}" for i in range(28)]
+    for index, key in enumerate(ids):
+        manifest = reading.ingest_units(
+            key, filename=f"book{index}.md", units=[f"Lesson-{index:02d} " * 500]
+        )
+        catalog.register_manifest(manifest)
+    workspace = catalog.create_workspace("Plan", ids)
+    monkeypatch.setattr("deeptutor.reading.knowledge_capture.ReadingCatalogStore", lambda: catalog)
+    complete.return_value = json.dumps(
+        {"modules": [{"name": "Books", "knowledge_points": [{"name": "Reading"}]}]}
+    )
+    for selection in ([], ids[::-1]):
+        response = client.post(
+            "/api/mastery-paths/progress/library/generate-from-reading",
+            json={"workspace_id": workspace.workspace_id, "material_ids": selection},
+        )
+        assert response.status_code == 200
+        prompt = complete.await_args.kwargs["prompt"]
+        positions = [prompt.index(f"Lesson-{i:02d} ") for i in range(28)]
+        assert positions == sorted(positions, reverse=bool(selection))
+        assert prompt.count("Lesson-") * len("Lesson-00 ") <= 24_000
+
+
 class TestGenerateFromNotebook:
     def test_missing_records_returns_400(self, client):
         resp = client.post(

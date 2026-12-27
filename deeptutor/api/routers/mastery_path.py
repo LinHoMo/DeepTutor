@@ -37,6 +37,7 @@ from deeptutor.learning.objective_relations import (
 from deeptutor.learning.service import LearningService
 from deeptutor.learning.storage import LearningConflictError, LearningStore
 from deeptutor.learning.topic_generation import MAX_MODULE_LIMIT
+from deeptutor.reading.knowledge_capture import MAX_MASTERY_MATERIALS, mastery_source_records
 from deeptutor.services.settings.interface_settings import get_response_language
 from deeptutor.services.workspace.knowledge import knowledge_base_ref_available
 from deeptutor.utils.json_parser import parse_json_response
@@ -1506,13 +1507,13 @@ class GenerateFromNotebookRequest(BaseModel):
 
 class GenerateFromReadingRequest(BaseModel):
     workspace_id: str
-    material_ids: list[str] = Field(default_factory=list, max_length=20)
+    material_ids: list[str] = Field(default_factory=list, max_length=MAX_MASTERY_MATERIALS)
 
 
 @router.post("/progress/{book_id}/generate-from-notebook")
 async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest):
     _validate_book_id(book_id)
-    return await _generate_from_records(book_id, body.records, excerpt_limit=500)
+    return await _generate_from_records(book_id, body.records[:20], excerpt_limit=500)
 
 
 async def _generate_from_records(
@@ -1527,7 +1528,7 @@ async def _generate_from_records(
             "title": html.escape(r.title[:200], quote=False),
             "output": html.escape(r.output[:excerpt_limit], quote=False),
         }
-        for r in records[:20]
+        for r in records
     ]
     records_json = json.dumps(records_data, ensure_ascii=False)
     from deeptutor.services.llm import complete
@@ -1596,7 +1597,6 @@ async def _generate_from_records(
 async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
     """Create a mastery curriculum from a private reading workspace."""
     from deeptutor.config.settings import limits
-    from deeptutor.reading.knowledge_capture import mastery_source_records
 
     _validate_book_id(book_id)
     caps = limits.topic_generation

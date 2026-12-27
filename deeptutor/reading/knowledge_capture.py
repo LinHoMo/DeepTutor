@@ -127,7 +127,11 @@ def send_workspace_to_notebook(
     return {**result, "notes": notes.to_dict()}
 
 
-_IMAGE = re.compile(r"\[(?:图片|image)\s+\d+(?:\s*:\s*[^\]\n]+)?\]", re.I)
+MAX_MASTERY_MATERIALS = 100
+_PLACEHOLDER = re.compile(
+    r"\[(?:图片|image)\s+\d+(?:\s*:\s*[^\]\n]+)?\]|（图版或空白页，见原书）|（本页 OCR 未识别出文字）",
+    re.I,
+)
 _TOC_LINE = re.compile(r"[.．…·]{3,}\s*(\d{1,5})\s*$")
 _CHAPTER = re.compile(r"第\s*[一二三四五六七八九十百零〇\d]+\s*[讲章篇]|chapter\s+\d+\b", re.I)
 
@@ -205,7 +209,7 @@ def _planning_excerpt(store: ReadingStore, material_id: str, budget: int) -> str
         candidates = list(range(start, min(start + 3, stop)))
         candidates.extend(_spread(range(start + 3, stop), 3))
         for locator in candidates:
-            lines = _IMAGE.sub(" ", read(locator)).strip().splitlines()
+            lines = _PLACEHOLDER.sub(" ", read(locator)).strip().splitlines()
             if manifest.unit == "page":
                 lines = [line for line in lines if not _TOC_LINE.search(line)]
                 if lines and lines[0].strip().isdigit():
@@ -265,7 +269,8 @@ def mastery_source_records(
 
     tabs = {tab.material.material_id: tab for tab in workspace.tabs}
     records: list[dict[str, str]] = []
-    selected = selected[:20]
+    if len(selected) > MAX_MASTERY_MATERIALS:
+        raise ReadingError(f"Choose at most {MAX_MASTERY_MATERIALS} materials for one path.")
     budget = max_chars_per_material
     if max_total_chars is not None and selected:
         budget = min(budget, max_total_chars // len(selected))
@@ -282,6 +287,7 @@ def mastery_source_records(
 
 
 __all__ = [
+    "MAX_MASTERY_MATERIALS",
     "OrganizedReadingNotes",
     "mastery_source_records",
     "organize_workspace_notes",
