@@ -1524,10 +1524,23 @@ class TestImportFromBook:
 # -- POST /progress/{book_id}/generate-from-notebook ----------------------
 
 
+def test_notebook_router_imports_without_optional_reading_package(monkeypatch):
+    import runpy
+    import sys
+
+    from deeptutor.api.routers import mastery_path
+
+    monkeypatch.setitem(sys.modules, "deeptutor.reading", None)
+    monkeypatch.setitem(sys.modules, "deeptutor.reading.knowledge_capture", None)
+    module = runpy.run_path(mastery_path.__file__)
+    assert callable(module["generate_from_notebook"])
+
+
 @patch("deeptutor.services.llm.complete", new_callable=AsyncMock)
 def test_reading_prompt_reaches_the_last_page_but_notebook_keeps_its_limit(
     complete, tmp_path, client, monkeypatch
 ):
+    pytest.importorskip("deeptutor.reading")
     from deeptutor.reading.catalog_store import ReadingCatalogStore
     from deeptutor.reading.store import ReadingStore
 
@@ -1567,6 +1580,7 @@ def test_reading_prompt_reaches_the_last_page_but_notebook_keeps_its_limit(
 def test_large_reading_workspace_preserves_all_requested_sources(
     complete, tmp_path, client, monkeypatch
 ):
+    pytest.importorskip("deeptutor.reading")
     from deeptutor.reading import ReadingCatalogStore, ReadingStore
 
     catalog = ReadingCatalogStore(tmp_path)
