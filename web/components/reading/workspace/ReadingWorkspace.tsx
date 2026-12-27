@@ -61,6 +61,7 @@ import {
 } from "./WorkspaceChrome";
 import { ReadingCompanion } from "./ReadingCompanion";
 import { CompanionHead, ReadingBar } from "./ReadingBar";
+import { ChapterStudy } from "./ChapterStudy";
 import {
   WorkspaceMenuContext,
   type WorkspaceMenuItem,
@@ -431,6 +432,16 @@ export function ReadingWorkspacePage() {
   // was sitting beside and swallowed every click on the page.
   const scrimClass =
     companionOpen ? "xl:hidden" : navigatorOpen ? "lg:hidden" : "";
+  function navigateToSource(locator: number, quote?: string) {
+    setActiveLocator(locator);
+    reportViewport({ locator });
+    setDocumentJump((current) => ({ locator, quote, nonce: (current?.nonce ?? 0) + 1 }));
+    if (quote) {
+      setSelection({ quote, locator });
+      setReadingViewport({ locator, selection: quote });
+    }
+  }
+
   const materialReady =
     activeTab?.material.status === "ready" && !isMedia && Boolean(material);
 
@@ -477,6 +488,10 @@ export function ReadingWorkspacePage() {
             navigatorOpen={navigatorOpen}
             onToggleNavigator={() => toggleNavigator(!navigatorOpen)}
             docSlot={setDocSlot}
+            studyAction={materialReady && activeTab && (
+              <ChapterStudy key={activeTab.material.material_id} materialId={activeTab.material.material_id}
+                locator={activeLocator} navigate={navigateToSource} />
+            )}
             notice={notice}
             materialReady={materialReady}
             busy={state.isStreaming}
@@ -541,19 +556,7 @@ export function ReadingWorkspacePage() {
           unitCount={material?.unit_count ?? 0}
           open={navigatorOpen}
           onClose={() => setNavigatorOpen(false)}
-          onNavigate={(locator, quote) => {
-            setActiveLocator(locator);
-            reportViewport({ locator });
-            setDocumentJump((current) => ({
-              locator,
-              quote,
-              nonce: (current?.nonce ?? 0) + 1,
-            }));
-            if (quote) {
-              setSelection({ quote, locator });
-              setReadingViewport({ locator, selection: quote });
-            }
-          }}
+          onNavigate={navigateToSource}
         />
 
         {panels.showNavigatorHandle && (

@@ -19,6 +19,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { ActivityHeader } from "@/components/activity";
 import type { Block, BlockType, Page, QuizAttempt } from "@/lib/book-types";
+import { BookStudy } from "@/components/reading/workspace/ChapterStudy";
 import {
   SCROLL_EDGE_TOLERANCE_PX,
   chapterReadingPercent,
@@ -395,6 +396,7 @@ export default function PageReader({
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
+      if (document.querySelector("dialog[open]")) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       // Never steal arrow keys from a field the reader is typing in.
@@ -485,6 +487,7 @@ export default function PageReader({
             )}
           </div>
           <div className="flex shrink-0 items-center gap-2">
+            <BookStudy page={page} onNavigate={onNavigate} />
             {!headerCollapsed && (
               <span className="rounded-full bg-[var(--muted)] px-2.5 py-0.5 text-[11px] uppercase tracking-wider text-[var(--muted-foreground)]">
                 {t(page.status)}

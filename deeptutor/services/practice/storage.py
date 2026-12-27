@@ -13,7 +13,8 @@ from .scheduler import DAY, Rating, day_bounds, schedule
 
 # Legacy correct or manually mastered questions start with a three-day interval.
 # Once reviewed, the saved adaptive schedule is authoritative.
-_DUE_AT_SQL = """(CASE WHEN (n.resolved=1 OR n.is_correct=1)
+_DUE_AT_SQL = """(CASE WHEN d.due_at IS NOT NULL THEN d.due_at
+    WHEN (n.resolved=1 OR n.is_correct=1)
     AND COALESCE(r.review_count, 0)=0 THEN n.updated_at + 259200
     ELSE COALESCE(r.due_at, n.created_at) END)"""
 
@@ -50,6 +51,19 @@ def initialize_practice(conn: sqlite3.Connection) -> None:
             outcome_json TEXT NOT NULL
         );
         CREATE INDEX IF NOT EXISTS idx_practice_history ON practice_review_events(entry_id, reviewed_at);
+        CREATE TABLE IF NOT EXISTS practice_followups (
+            request_id TEXT PRIMARY KEY REFERENCES practice_review_events(request_id) ON DELETE CASCADE,
+            root_id INTEGER NOT NULL REFERENCES notebook_entries(id) ON DELETE CASCADE,
+            stage TEXT NOT NULL,
+            used_hint INTEGER NOT NULL,
+            counted INTEGER NOT NULL,
+            version INTEGER NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS practice_followups_root ON practice_followups(root_id);
+        CREATE TABLE IF NOT EXISTS practice_retests (
+            root_id INTEGER PRIMARY KEY REFERENCES notebook_entries(id) ON DELETE CASCADE,
+            due_at REAL NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS practice_imports (
             token TEXT PRIMARY KEY,
             filename TEXT NOT NULL,
@@ -136,7 +150,9 @@ class PracticeStore:
                     COALESCE(SUM({_DUE_AT_SQL} <= ?), 0) AS overdue,
                     MIN({_DUE_AT_SQL}) AS next_due_at
                 FROM notebook_entries n LEFT JOIN sessions s ON s.id = n.session_id
-                LEFT JOIN practice_review_state r ON r.entry_id = n.id WHERE (n.session_id IS NULL OR s.deleted_at IS NULL)
+                LEFT JOIN practice_review_state r ON r.entry_id = n.id
+                LEFT JOIN practice_retests d ON d.root_id = n.id
+                WHERE (n.session_id IS NULL OR s.deleted_at IS NULL)
             """,  # nosec B608 - fixed scope SQL; values bound
                 [now, start],
             ).fetchone()  # nosec B608 - bound scope values
@@ -180,6 +196,7 @@ class PracticeStore:
                 f"""
                 SELECT n.id FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id
                 LEFT JOIN practice_review_state r ON r.entry_id=n.id
+                LEFT JOIN practice_retests d ON d.root_id=n.id
                 WHERE {_DUE_AT_SQL} <= ? AND {scope}
                 ORDER BY {_DUE_AT_SQL}, n.id LIMIT ?
             """,  # nosec B608 - fixed scope SQL; values bound
@@ -230,89 +247,110 @@ class PracticeStore:
         now = time.time() if now is None else now
         with self.connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            previous = conn.execute(
-                "SELECT * FROM practice_review_events WHERE request_id=?", (request_id,)
-            ).fetchone()
-            if previous:
-                if (
-                    previous["entry_id"] != entry_id
-                    or previous["rating"] != rating
-                    or previous["answer"] != answer
-                    or bool(json.loads(previous["outcome_json"]).get("self_report")) != self_report
-                ):
-                    raise ReviewConflict(
-                        "This submission ID was already used for a different answer"
-                    )
-                return json.loads(previous["outcome_json"])
-            entry = conn.execute(
-                """SELECT n.* FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id
-                WHERE n.id=? AND (n.session_id IS NULL OR s.deleted_at IS NULL)""",
-                (entry_id,),
-            ).fetchone()
-            if not entry:
-                raise LookupError("Question not found")
-            row = conn.execute(
-                "SELECT * FROM practice_review_state WHERE entry_id=?", (entry_id,)
-            ).fetchone()
-            state = dict(row) if row else {"version": 0}
-            if state["version"] != version:
-                raise ReviewConflict(
-                    "This question changed in another tab. Reload it before reviewing again."
-                )
-            # Objective answers are checked again at the transaction boundary.
-            from .answers import check_answer
+            return self.review_in_transaction(
+                conn, entry_id, request_id, version, rating, answer, now, self_report=self_report
+            )
 
-            correct = None if self_report else check_answer(dict(entry), answer)
-            if correct is False and rating != "again":
-                raise ValueError("An incorrect answer must be reviewed again")
-            next_state = schedule(state, rating, now)
-            mistake = bool(state.get("is_mistake")) or rating == "again"
-            conn.execute(
-                """
-                INSERT INTO practice_review_state(entry_id, is_mistake, first_wrong_at, due_at,
-                    interval_days, ease, streak, lapses, review_count, last_review_at, version)
-                VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(entry_id) DO UPDATE SET is_mistake=excluded.is_mistake, due_at=excluded.due_at,
-                    first_wrong_at=CASE WHEN practice_review_state.is_mistake=0 AND excluded.is_mistake=1
-                        THEN excluded.first_wrong_at ELSE practice_review_state.first_wrong_at END,
-                    interval_days=excluded.interval_days, ease=excluded.ease, streak=excluded.streak,
-                    lapses=excluded.lapses, review_count=excluded.review_count,
-                    last_review_at=excluded.last_review_at, version=excluded.version
-            """,
-                (
-                    entry_id,
-                    int(mistake),
-                    now,
-                    *(
-                        next_state[key]
-                        for key in (
-                            "due_at",
-                            "interval_days",
-                            "ease",
-                            "streak",
-                            "lapses",
-                            "review_count",
-                            "last_review_at",
-                            "version",
-                        )
-                    ),
+    @staticmethod
+    def review_in_transaction(
+        conn: sqlite3.Connection,
+        entry_id: int,
+        request_id: str,
+        version: int,
+        rating: Rating,
+        answer: str,
+        now: float,
+        *,
+        self_report: bool = False,
+    ) -> dict:
+        """Record a review together with any caller-owned evidence in one write transaction."""
+        previous = conn.execute(
+            "SELECT * FROM practice_review_events WHERE request_id=?", (request_id,)
+        ).fetchone()
+        if previous:
+            if (
+                previous["entry_id"] != entry_id
+                or previous["rating"] != rating
+                or previous["answer"] != answer
+                or bool(json.loads(previous["outcome_json"]).get("self_report")) != self_report
+            ):
+                raise ReviewConflict("This submission ID was already used for a different answer")
+            return json.loads(previous["outcome_json"])
+        entry = conn.execute(
+            """SELECT n.* FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id
+            WHERE n.id=? AND (n.session_id IS NULL OR s.deleted_at IS NULL)""",
+            (entry_id,),
+        ).fetchone()
+        if not entry:
+            raise LookupError("Question not found")
+        row = conn.execute(
+            "SELECT * FROM practice_review_state WHERE entry_id=?", (entry_id,)
+        ).fetchone()
+        state = dict(row) if row else {"version": 0}
+        if state["version"] != version:
+            raise ReviewConflict(
+                "This question changed in another tab. Reload it before reviewing again."
+            )
+        # Objective answers are checked again at the transaction boundary.
+        from .answers import check_answer
+
+        correct = None if self_report else check_answer(dict(entry), answer)
+        if correct is False and rating != "again":
+            raise ValueError("An incorrect answer must be reviewed again")
+        next_state = schedule(state, rating, now)
+        mistake = bool(state.get("is_mistake")) or rating == "again"
+        conn.execute(
+            """
+            INSERT INTO practice_review_state(entry_id, is_mistake, first_wrong_at, due_at,
+                interval_days, ease, streak, lapses, review_count, last_review_at, version)
+            VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(entry_id) DO UPDATE SET is_mistake=excluded.is_mistake, due_at=excluded.due_at,
+                first_wrong_at=CASE WHEN practice_review_state.is_mistake=0 AND excluded.is_mistake=1
+                    THEN excluded.first_wrong_at ELSE practice_review_state.first_wrong_at END,
+                interval_days=excluded.interval_days, ease=excluded.ease, streak=excluded.streak,
+                lapses=excluded.lapses, review_count=excluded.review_count,
+                last_review_at=excluded.last_review_at, version=excluded.version
+        """,
+            (
+                entry_id,
+                int(mistake),
+                now,
+                *(
+                    next_state[key]
+                    for key in (
+                        "due_at",
+                        "interval_days",
+                        "ease",
+                        "streak",
+                        "lapses",
+                        "review_count",
+                        "last_review_at",
+                        "version",
+                    )
                 ),
-            )
-            if rating == "again":
-                conn.execute("UPDATE notebook_entries SET resolved=0 WHERE id=?", (entry_id,))
-            outcome = {
-                **next_state,
-                "entry_id": entry_id,
-                "is_mistake": mistake,
-                "correct": correct,
-                "rating": rating,
-                "self_report": self_report,
-                "mastered": rating in {"good", "easy"},
-            }
-            conn.execute(
-                "INSERT INTO practice_review_events VALUES(?, ?, ?, ?, ?, ?)",
-                (request_id, entry_id, rating, answer, now, json.dumps(outcome)),
-            )
+            ),
+        )
+        if rating == "again":
+            conn.execute("UPDATE notebook_entries SET resolved=0 WHERE id=?", (entry_id,))
+        # An overdue reminder can be dismissed by an ordinary review, even if
+        # the bank has run out of fresh questions. It never certifies a retest.
+        conn.execute(
+            "DELETE FROM practice_retests WHERE root_id=? AND (due_at<=? OR ?='again')",
+            (entry_id, now, rating),
+        )
+        outcome = {
+            **next_state,
+            "entry_id": entry_id,
+            "is_mistake": mistake,
+            "correct": correct,
+            "rating": rating,
+            "self_report": self_report,
+            "mastered": rating in {"good", "easy"},
+        }
+        conn.execute(
+            "INSERT INTO practice_review_events VALUES(?, ?, ?, ?, ?, ?)",
+            (request_id, entry_id, rating, answer, now, json.dumps(outcome)),
+        )
         return outcome
 
     def stage_import(self, filename: str, target: str, questions: list[dict]) -> str:

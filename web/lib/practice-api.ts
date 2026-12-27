@@ -84,6 +84,8 @@ export const getPracticeQueue = () =>
   request<PracticeQuestion[]>(`/queue?${params()}`)
 export const getPracticeQuestion = (id: number, workspaceId?: string) =>
   request<PracticeQuestion>(`/questions/${id}`, undefined, workspaceId)
+export const requestFollowup = (id: number, body?: Record<string, unknown>, workspaceId?: string) =>
+  request<any>(`/questions/${id}/followup`, body ? json(body) : undefined, workspaceId)
 export const checkPracticeAnswer = (id: number, answer: string, workspaceId?: string) =>
   request<{ correct: boolean | null }>(`/questions/${id}/check`, json({ answer }), workspaceId)
 export const savePracticeReview = (

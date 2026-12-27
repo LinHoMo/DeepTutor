@@ -21,6 +21,9 @@ SHARED = (
     "tools/run_hidden.vbs",
     "tools/memory_consolidate.ps1",
     "tools/apply_voice.py",
+    "tools/apply_study.py",
+    "tools/chapter_study.js",
+    "tools/practice_followup.js",
     "tools/voice_input.js",
     "tools/idle_worker.py",
     "tools/stt_server.py",
@@ -76,16 +79,24 @@ def sync(site: Path, apply: bool) -> None:
     pending = []
     for change in changes:
         header = re.match(
-            r"diff --git a/(deeptutor/[\w/]+\.py) b/\1\nindex ([a-f0-9]{40})\.\.([a-f0-9]{40}) 100644\n",
+            r"diff --git a/(deeptutor/[\w/]+\.py) b/\1\n(new file mode 100644\n)?"
+            r"index ([a-f0-9]{40})\.\.([a-f0-9]{40})(?: 100644)?\n",
             change,
         )
         if not header:
             raise SystemExit("Invalid patch header")
-        name, before, after = header.groups()
+        name, new_file, before, after = header.groups()
         target = site / name
-        if target in expected or not target.is_file() or not target.resolve().is_relative_to(site):
+        if bool(new_file) != (before == "0" * 40):
+            raise SystemExit(f"Invalid file mode: {name}")
+        if target in expected or target.is_symlink() or target.resolve() != target:
             raise SystemExit(f"Missing or invalid package file: {name}")
         expected[target] = after
+        if new_file and not target.exists():
+            pending.append(change)
+            continue
+        if not target.is_file():
+            raise SystemExit(f"Missing or invalid package file: {name}")
         current = blob(target.read_bytes())
         if current == before:
             pending.append(change)

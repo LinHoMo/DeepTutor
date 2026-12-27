@@ -14,6 +14,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Query, Response, Uploa
 from pydantic import BaseModel, Field
 
 from deeptutor.services.practice.answers import check_answer
+from deeptutor.services.practice.followup import followup, submit_followup
 from deeptutor.services.practice.importing import MAX_BYTES, preview
 from deeptutor.services.practice.scheduler import Rating, day_bounds
 from deeptutor.services.practice.storage import PracticeStore, ReviewConflict
@@ -76,6 +77,14 @@ class ReviewRequest(AnswerRequest):
     request_id: str = Field(min_length=16, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
     version: int = Field(ge=0)
     rating: Rating
+
+
+class FollowupRequest(BaseModel, extra="forbid"):
+    question_id: int = Field(gt=0)
+    version: int = Field(ge=0)
+    request_id: str = Field(min_length=16, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    answer: str = Field(min_length=1, max_length=20000)
+    used_hint: bool = False
 
 
 class CommitRequest(BaseModel):
@@ -155,6 +164,28 @@ async def practice_question(entry_id: int):
         PracticeStore(get_sqlite_session_store().db_path).state, entry_id
     )
     return {"entry": entry, "state": state}
+
+
+@router.get("/questions/{entry_id}/followup")
+async def question_followup(entry_id: int):
+    store = PracticeStore(get_sqlite_session_store().db_path)
+    try:
+        return await asyncio.to_thread(followup, store, entry_id)
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+
+
+@router.post("/questions/{entry_id}/followup")
+async def answer_followup(entry_id: int, payload: FollowupRequest):
+    store = PracticeStore(get_sqlite_session_store().db_path)
+    try:
+        return await asyncio.to_thread(submit_followup, store, entry_id, **payload.model_dump())
+    except LookupError as exc:
+        raise HTTPException(404, str(exc)) from exc
+    except ReviewConflict as exc:
+        raise HTTPException(409, str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
 
 
 @router.post("/questions/{entry_id}/check")

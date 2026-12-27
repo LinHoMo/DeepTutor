@@ -91,6 +91,7 @@ export function ReadingBar({
   navigatorOpen,
   onToggleNavigator,
   docSlot,
+  studyAction,
   notice,
   materialReady,
   busy,
@@ -113,6 +114,7 @@ export function ReadingBar({
   navigatorOpen: boolean;
   onToggleNavigator: () => void;
   docSlot: (node: HTMLDivElement | null) => void;
+  studyAction?: ReactNode;
   notice?: string | null;
   materialReady: boolean;
   busy: boolean;
@@ -192,6 +194,7 @@ export function ReadingBar({
             {notice}
           </span>
         )}
+        {studyAction}
         <ReadAloudButton disabled={!materialReady} />
         <PageToolButtons disabled={!materialReady || busy} onQuiz={onQuiz} />
         <BarButton

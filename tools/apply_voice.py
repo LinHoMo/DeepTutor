@@ -74,6 +74,8 @@ def main():
     if not found:
         raise RuntimeError('Missing chat bundle references')
     print(name, found, 'references')
+    from apply_study import prepare_study
+    prepare_study(NEXT, write_if_changed)
 
 
 if __name__ == '__main__':

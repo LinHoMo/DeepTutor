@@ -10,6 +10,7 @@
 uv venv --python 3.12 .venv
 uv pip install --python .venv/Scripts/python.exe -r requirements.lock
 ./.venv/Scripts/python.exe tools/sync_deeptutor.py --apply
+./.venv/Scripts/python.exe tools/apply_voice.py --prepare
 uv pip check --python .venv/Scripts/python.exe
 ./.venv/Scripts/deeptutor.exe module list
 ```
@@ -28,7 +29,15 @@ uv pip check --python .venv/Scripts/python.exe
 
 向量和语音服务共用 `tools/idle_worker.py`。首次请求时加载模型，向量模型空闲 5 分钟、语音模型空闲 3 分钟后释放内存。服务继续监听，下次请求会重新加载。访问对应端口的 `/health` 可查看 `worker_active` 字段，值为 `false` 表示推理进程当前未运行。
 
-语音服务需要 `model.int8.onnx` 和 `tokens.txt`，模型名称为 `sensevoice-small`。使用 1.7.7 打包版网页时，先运行 `./.venv/Scripts/python.exe tools/apply_voice.py --prepare` 准备网页缓存，再启动 Web。浏览器无法直接录音时，可以选择音频文件转写。
+语音服务需要 `model.int8.onnx` 和 `tokens.txt`，模型名称为 `sensevoice-small`。浏览器无法直接录音时，可以选择音频文件转写。打包版 1.7.7 的 `apply_voice.py --prepare` 会同时准备语音、阅读、书籍和练习页面。变更端口、登录设置或重建网页缓存后，再运行该命令并启动 Web。
+
+**阅读与复测**
+
+在阅读工作区打开已就绪的资料，选择“章节精读”。书库中保留原阅读资料标识和物理页码的书籍也有此入口。“四问精读”按全景、思想、落地、边界生成讲解，分别展示原文、推导或补充。系统逐条核对原文，标出取样、缺失和未取样的位置。重开该章可继续阅读并导出 Markdown。原文改版或取样页的 OCR 更新后需重新生成。
+
+“符号与考点”支持输入单个符号，先查本章，再从邻近位置查找。点“查看原文”可回到出处。考点保留原句语气，个人批注单独标明。
+
+在练习中查看批改结果后，展开“同考点再练”。原题订正通过后，可独立作答同一学科和知识库范围内的未做客观题。借助提示答对只计辅助练习。无提示答对新题后，原题在 24 小时后进入每日复习，展开该入口可用另一道新题复测。缺题时按提示补充同考点题目。
 
 **源码改动**
 
