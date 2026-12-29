@@ -36,7 +36,7 @@ from deeptutor.knowledge.kb_types import (
 from deeptutor.knowledge.linked_folders import find_folder_changes, scan_for_kb, scan_link_target
 from deeptutor.knowledge.manifest import iter_kb_documents
 from deeptutor.knowledge.metadata_lock import edit_metadata, metadata_update, read_metadata
-from deeptutor.knowledge.naming import validate_knowledge_base_name
+from deeptutor.knowledge.naming import display_name, validate_knowledge_base_name
 from deeptutor.services.config.knowledge_base_config import KnowledgeBaseConfigService
 from deeptutor.services.file_io import atomic_write_json
 from deeptutor.services.parsing.cache import cache_root_for, reclaim_sources
@@ -1360,6 +1360,7 @@ class KnowledgeBaseManager:
             # Build metadata from config
             metadata = {
                 "name": kb_name,
+                "display_name": display_name(kb_name, kb_config),
                 "description": kb_config.get("description", f"Knowledge base: {kb_name}"),
                 "rag_provider": normalize_provider_name(kb_config.get("rag_provider")),
                 "needs_reindex": bool(kb_config.get("needs_reindex", False)),
@@ -1538,6 +1539,7 @@ class KnowledgeBaseManager:
         # Build metadata from kb_config.json (authoritative source)
         metadata = {
             "name": kb_name,
+            "display_name": display_name(kb_name, kb_config),
             "description": description,
             "rag_provider": rag_provider,
             "needs_reindex": effective_needs_reindex,

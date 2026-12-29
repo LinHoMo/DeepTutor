@@ -383,13 +383,35 @@ class PartnerRunner:
                         delivery_meta.update(command.metadata)
                     return command.content
 
-            final, turn_events, generated_attachments = await self._run_turn(
-                msg,
-                store=store,
-                on_event=on_event,
-                delivery_meta=delivery_meta,
-                options=options,
-            )
+            original = None
+            if (
+                msg.channel == "qq"
+                and "题" in msg.content
+                and options.conversation_history is None
+                and not msg.media
+                and not msg.metadata.get("is_group")
+            ):
+                from deeptutor.partners.channels.qq_text import original_questions
+
+                original = original_questions(msg.content, store.messages(session_key, limit=200))
+            if original:
+                final, turn_events, generated_attachments = original, [], []
+            else:
+                final, turn_events, generated_attachments = await self._run_turn(
+                    msg,
+                    store=store,
+                    on_event=on_event,
+                    delivery_meta=delivery_meta,
+                    options=options,
+                )
+            if (
+                msg.channel == "qq"
+                and final
+                and (self.config.channels.get("qq") or {}).get("msg_format") != "markdown"
+            ):
+                from deeptutor.partners.channels.qq_text import plain_reply
+
+                final = plain_reply(final)
             if options.persist:
                 activity_id = str((msg.metadata or {}).get("_web_activity_id") or "").strip()
                 activity_meta = {"activity_id": activity_id} if activity_id else None

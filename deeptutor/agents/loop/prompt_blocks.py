@@ -269,11 +269,25 @@ class LoopPromptAssembler:
         this mode behave like a tutor" is most of why a specialised mode reads
         as a chat wearing a hat.
         """
+        loop = self._t("loop.system")
+        if self._is_partner_turn(context) and context.metadata.get("channel") == "qq":
+            # The web-only answer cards are not available in plain QQ messages.
+            loop = "\n\n".join(
+                paragraph for paragraph in loop.split("\n\n") if "[[answer:" not in paragraph
+            )
+            loop += (
+                "\n\nQQ 手机私聊使用简洁纯文本，每道题独立分段，题号和学科单独一行。"
+                "数学公式尽量用易读的 Unicode，分式明确加括号。省略网页答题卡、Markdown 和工具过程。"
+                "题目多时按用户要求的数量出题，保留每道题的全部已知条件。"
+                if self.language.startswith("zh")
+                else "\n\nReply in plain text for QQ. Separate exercises and use legible Unicode math. "
+                "Omit web answer cards, Markdown and tool narration."
+            )
         return [
             PromptBlock("general", self._general_block(context)),
             PromptBlock("runtime_context", self._runtime_context_block()),
             PromptBlock("runtime_policy", self._t("runtime_policy")),
-            PromptBlock("loop", self._t("loop.system")),
+            PromptBlock("loop", loop),
         ]
 
     def _general_block(self, context: UnifiedContext) -> str:

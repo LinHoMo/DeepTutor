@@ -154,7 +154,9 @@ class QQChannel(BaseChannel):
         if use_markdown:
             payload["markdown"] = {"content": msg.content}
         else:
-            payload["content"] = msg.content
+            from .qq_text import plain_reply
+
+            payload["content"] = plain_reply(msg.content)
 
         chat_type = self._chat_type_cache.get(msg.chat_id, "c2c")
         if chat_type == "group":
@@ -168,6 +170,35 @@ class QQChannel(BaseChannel):
                 **payload,
             )
 
+    def is_allowed(self, sender_id: str) -> bool:
+        if "@linked" not in self.config.allow_from:
+            return super().is_allowed(sender_id)
+        from deeptutor.services.partners.links import linked_user_id
+
+        return bool(self.partner_id and linked_user_id(self.partner_id, self.name, sender_id))
+
+    async def _pair(self, sender: str, content: str, message_id: str) -> None:
+        # Consume the one-time web code here, before activity mirroring or chat history.
+        from deeptutor.services.partners.links import redeem_link_code
+
+        fields = content.split()
+        user = None
+        if len(fields) == 2 and fields[0].lower() in ("/link", "绑定"):
+            user = redeem_link_code(self.partner_id, fields[1], channel=self.name, sender_id=sender)
+        reply = (
+            "已绑定你的 DeepTutor 账号。现在可以直接和我聊天了。"
+            if user
+            else "请在 DeepTutor 伙伴页生成绑定码，在这里私聊发送 /link 加空格和绑定码。"
+        )
+        await self.bus.publish_outbound(
+            OutboundMessage(
+                channel=self.name,
+                chat_id=sender,
+                content=reply,
+                metadata={"message_id": message_id},
+            )
+        )
+
     async def _on_message(self, data: "C2CMessage | GroupMessage", is_group: bool = False) -> None:
         """Handle incoming message from QQ."""
         try:
@@ -180,6 +211,9 @@ class QQChannel(BaseChannel):
             if not content:
                 return
 
+            private = "@linked" in self.config.allow_from
+            if private and is_group:
+                return
             if is_group:
                 chat_id = data.group_openid
                 user_id = data.author.member_openid
@@ -189,14 +223,21 @@ class QQChannel(BaseChannel):
                     getattr(data.author, "id", None)
                     or getattr(data.author, "user_openid", "unknown")
                 )
+                if private and (not self.partner_id or not chat_id or chat_id == "unknown"):
+                    return
                 user_id = chat_id
                 self._chat_type_cache[chat_id] = "c2c"
 
+            if private and (
+                not self.is_allowed(user_id) or content.split()[0].lower() in ("/link", "绑定")
+            ):
+                await self._pair(user_id, content, data.id)
+                return
             await self._handle_message(
                 sender_id=user_id,
                 chat_id=chat_id,
                 content=content,
-                metadata={"message_id": data.id},
+                metadata={"message_id": data.id, "is_group": is_group},
             )
         except Exception:
             logger.exception("Error handling QQ message")

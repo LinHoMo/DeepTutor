@@ -366,6 +366,29 @@ def _claim_content_mutation(
     book = resolved.engine.load_book(book_id)
     if book is None:
         raise HTTPException(status_code=404, detail="Book not found")
+    # An imported PDF page is the original, not a generator placeholder.
+    # Reject stale clients before a write can claim a revision or reset progress.
+    if book.metadata.get("material_id"):
+        request = extra or {}
+        protected = action == "rebuild"
+        if action in ("regenerate_block", "change_block_type") or (
+            action == "compile_page" and request.get("force")
+        ):
+            page = resolved.engine.storage.load_page(book_id, request.get("page_id", ""))
+            if page is not None:
+                protected = any(
+                    block.metadata.get("material_id") == book.metadata["material_id"]
+                    and (action == "compile_page" or block.id == request.get("block_id"))
+                    for block in page.blocks
+                )
+        if protected:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "imported_original",
+                    "message": "原版书页已保留。请刷新后选择添加学习模块。",
+                },
+            )
     current = max(1, int(book.revision or 1))
     if strict and resolved.is_shared and expected_revision is None:
         raise HTTPException(
@@ -648,6 +671,65 @@ async def list_books() -> dict[str, Any]:
         "books": await asyncio.to_thread(_collect),
         "can_create": can_create_book(),
     }
+
+
+@router.get("/books/page-search")
+def search_book_pages(
+    q: str = Query(min_length=1, max_length=120),
+    book_id: str = "",
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=5, ge=1, le=50),
+) -> dict[str, Any]:
+    """Find literal terms on page-aligned local books in the active workspace."""
+    from deeptutor.modules.catalog import require_module
+    from deeptutor.multi_user.learning_access import learning_material_allowed
+
+    require_module("reading")
+    from deeptutor.reading import ReadingError, ReadingStore, search_units
+
+    needle = q.strip().lower()
+    if not needle:
+        raise HTTPException(422, "Enter a nonblank search term.")
+    store = ReadingStore()
+    results = []
+    skipped = 0
+    for book, access in accessible_books():
+        # A shared book's material belongs to its owner. Never resolve its id
+        # against a different user's reading directory.
+        if access.is_shared or (book_id and book.id != book_id):
+            continue
+        mid = book.metadata.get("material_id")
+        if not mid or book.id != f"bk_{mid}" or not learning_material_allowed(mid):
+            continue
+        try:
+            manifest = store.manifest(mid)
+            if manifest.unit != "page" or manifest.unit_count != book.page_count:
+                skipped += 1
+                continue
+            count = 0
+            matches = []
+            for page, text in store.iter_units(mid):
+                if needle in text.lower():
+                    if offset <= count < offset + limit:
+                        matches.append((page, text))
+                    count += 1
+        except (ReadingError, OSError, UnicodeError):
+            skipped += 1
+            continue
+        if not count:
+            continue
+        # Do not soften punctuation in a formula or expand a term into bigrams.
+        hits = search_units(matches, needle, limit=limit).hits
+        results.append(
+            {
+                "id": book.id,
+                "title": book.title,
+                "count": count,
+                "hits": [{"page": hit.locator, "snippet": hit.snippet} for hit in hits],
+            }
+        )
+    results.sort(key=lambda row: (-row["count"], row["title"]))
+    return {"books": results, "skipped": skipped}
 
 
 @router.get("/books/{book_id}/learning-captures")
@@ -1931,7 +2013,10 @@ async def book_websocket(ws: WebSocket) -> None:
                         book_id,
                         data.get("expected_revision"),
                         "compile_page",
-                        extra={"page_id": str(data.get("page_id") or "")},
+                        extra={
+                            "page_id": str(data.get("page_id") or ""),
+                            "force": bool(data.get("force")),
+                        },
                         strict=False,
                     )
                     page = await engine.compile_page(

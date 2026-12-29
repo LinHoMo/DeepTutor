@@ -8,6 +8,7 @@ any single segment, so every literal path must be declared above it or it will
 never be reached.
 """
 
+import asyncio
 import logging
 from typing import Any
 
@@ -15,8 +16,14 @@ from fastapi import APIRouter, HTTPException
 
 from deeptutor.services.session import get_session_store
 
+from . import english_course, english_study, study_categories, study_overview
+
 logger = logging.getLogger(__name__)
 router = APIRouter()
+router.include_router(study_overview.router)
+router.include_router(study_categories.router)
+router.include_router(english_course.router)
+router.include_router(english_study.router, dependencies=english_course.router.dependencies)
 
 
 async def _workspace_rows(reader) -> list[dict[str, Any]]:
@@ -192,7 +199,7 @@ async def get_source_library(kind: str, limit: int = 50, offset: int = 0, search
         from deeptutor.services.workspace.knowledge import parse_kb_id, qualified_kb_id
 
         items = []
-        for row in list_visible_knowledge_bases():
+        for row in await asyncio.to_thread(list_visible_knowledge_bases):
             # Own bases carry a local id; assigned ones name their home store.
             resource_id = str(row.get("id") or "")
             parsed = parse_kb_id(resource_id)

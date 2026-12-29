@@ -1,5 +1,5 @@
 {
-  "fingerprint": "a223a5b88b01a389813d3ff9b3553be16ab1f2883d4fc647ab00f332f754dcac",
+  "fingerprint": "4ec51eea7980786e959555c7c9d148e001755774a23a5c0dd29a18916001837e",
   "routers": {
     "deeptutor.api.routers.auth:router": [
       {
@@ -1254,64 +1254,6 @@
         ]
       }
     ],
-    "deeptutor.api.routers.dashboard:router": [
-      {
-        "path": "/recent",
-        "name": "get_recent_activities",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/suggestions",
-        "name": "get_starter_suggestions",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/suggestions/refresh",
-        "name": "refresh_starter_suggestions",
-        "kind": "http",
-        "methods": [
-          "POST"
-        ]
-      },
-      {
-        "path": "/learning-index",
-        "name": "get_learning_index",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/source-library/{kind}",
-        "name": "get_source_library",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/learning-library/{kind}",
-        "name": "get_learning_library",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/{entry_id}",
-        "name": "get_activity_entry",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      }
-    ],
     "deeptutor.api.routers.mastery_path:router": [
       {
         "path": "/topics",
@@ -2396,6 +2338,14 @@
         ]
       },
       {
+        "path": "/books/page-search",
+        "name": "search_book_pages",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
         "path": "/books/{book_id}/learning-captures",
         "name": "list_learning_captures",
         "kind": "http",
@@ -2979,6 +2929,22 @@
         "kind": "http",
         "methods": [
           "GET"
+        ]
+      },
+      {
+        "path": "/materials/{material_id}/chapter-study",
+        "name": "read_chapter",
+        "kind": "http",
+        "methods": [
+          "GET"
+        ]
+      },
+      {
+        "path": "/materials/{material_id}/chapter-study",
+        "name": "generate_chapter",
+        "kind": "http",
+        "methods": [
+          "POST"
         ]
       },
       {
@@ -3753,104 +3719,6 @@
         "kind": "http",
         "methods": [
           "DELETE"
-        ]
-      }
-    ],
-    "deeptutor.api.routers.practice:router": [
-      {
-        "path": "/summary",
-        "name": "summary",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/queue",
-        "name": "queue",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/analytics",
-        "name": "practice_analytics",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/questions",
-        "name": "create_question",
-        "kind": "http",
-        "methods": [
-          "POST"
-        ]
-      },
-      {
-        "path": "/questions/{entry_id}",
-        "name": "edit_question",
-        "kind": "http",
-        "methods": [
-          "PUT"
-        ]
-      },
-      {
-        "path": "/questions/{entry_id}",
-        "name": "practice_question",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/questions/{entry_id}/check",
-        "name": "check",
-        "kind": "http",
-        "methods": [
-          "POST"
-        ]
-      },
-      {
-        "path": "/questions/{entry_id}/review",
-        "name": "review",
-        "kind": "http",
-        "methods": [
-          "POST"
-        ]
-      },
-      {
-        "path": "/export",
-        "name": "export_bank",
-        "kind": "http",
-        "methods": [
-          "POST"
-        ]
-      },
-      {
-        "path": "/import/template",
-        "name": "import_template",
-        "kind": "http",
-        "methods": [
-          "GET"
-        ]
-      },
-      {
-        "path": "/import/preview",
-        "name": "import_preview",
-        "kind": "http",
-        "methods": [
-          "POST"
-        ]
-      },
-      {
-        "path": "/import/commit",
-        "name": "import_commit",
-        "kind": "http",
-        "methods": [
-          "POST"
         ]
       }
     ],

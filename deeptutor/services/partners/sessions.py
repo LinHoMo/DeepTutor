@@ -67,6 +67,20 @@ def _is_message_record(record: Any) -> bool:
     )
 
 
+def _format_qq_history(records: list[dict[str, Any]]) -> None:
+    """Keep QQ history legible and compact without rewriting stored conversations."""
+    for row in records:
+        if row.get("channel") != "qq" or row.get("role") != "assistant":
+            continue
+        from deeptutor.partners.channels.qq_text import plain_reply
+
+        row["content"] = plain_reply(row.get("content") or "")
+        if row.get("events"):
+            row["events"] = [
+                e for e in row["events"] if isinstance(e, dict) and e.get("type") == "sources"
+            ]
+
+
 class PartnerSessionStore:
     """Append-only JSONL persistence for one partner's conversations."""
 
@@ -319,6 +333,7 @@ class PartnerSessionStore:
 
         records = self._read_records(session_key)[-limit:]
         redact_private_message_metadata(records)
+        _format_qq_history(records)
         return records
 
     def messages_page(
@@ -359,6 +374,7 @@ class PartnerSessionStore:
         for record in page:
             present_saved_failure(record)
         redact_private_message_metadata(page)
+        _format_qq_history(page)
         return {
             "messages": page,
             "next_before": start if start > 0 else None,
@@ -388,8 +404,34 @@ class PartnerSessionStore:
         kept: list[list[dict[str, Any]]] = []
         chars = 0
         count = 0
-        for group in reversed(history_groups(self._read_records(session_key))):
-            messages = replay_group(group, route)
+        records = self._read_records(session_key)
+        groups: list[list[dict[str, Any]]] = []
+        for group in history_groups(records):
+            if (
+                len(group) == 1
+                and group[0].get("channel") == "qq"
+                and group[0]["role"] == "assistant"
+                and groups
+                and groups[-1][-1]["role"] == "user"
+                and groups[-1][-1].get("channel") == "qq"
+            ):
+                groups[-1].extend(group)
+            else:
+                groups.append(group)
+        for group in reversed(groups):
+            if all(
+                row.get("channel") == "qq" and row["role"] in {"user", "assistant"} for row in group
+            ) and not any(row.get("attachments") for row in group):
+                from deeptutor.partners.channels.qq_text import plain_reply
+
+                messages = []
+                for row in group:
+                    content = row.get("content", "")
+                    if row["role"] == "assistant":
+                        content = plain_reply(content)
+                    messages.append({"role": row["role"], "content": content})
+            else:
+                messages = replay_group(group, route)
             size = len(json.dumps(messages, ensure_ascii=False))
             if kept and (
                 chars + size > _HISTORY_MAX_CHARS or count + len(group) > _HISTORY_MAX_MESSAGES
@@ -420,6 +462,7 @@ class PartnerSessionStore:
 
         records = [item[2] for item in merged[-limit:]]
         redact_private_message_metadata(records)
+        _format_qq_history(records)
         return records
 
     def _session_summary(self, path: Path) -> dict[str, Any]:

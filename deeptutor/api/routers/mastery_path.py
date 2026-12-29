@@ -1925,22 +1925,28 @@ class GenerateFromNotebookRequest(BaseModel):
 
 class GenerateFromReadingRequest(BaseModel):
     workspace_id: str
-    material_ids: list[str] = Field(default_factory=list, max_length=20)
+    material_ids: list[str] = Field(default_factory=list, max_length=100)
 
 
 @router.post("/progress/{book_id}/generate-from-notebook")
 async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest):
     _validate_book_id(book_id)
-    if not body.records:
+    return await _generate_from_records(book_id, body.records[:20], excerpt_limit=500)
+
+
+async def _generate_from_records(
+    book_id: str, records: list[NotebookRecordInput], *, excerpt_limit: int
+):
+    if not records:
         raise HTTPException(status_code=400, detail="No records provided")
 
     records_data = [
         {
             "type": html.escape(r.type[:50], quote=False),
             "title": html.escape(r.title[:200], quote=False),
-            "output": html.escape(r.output[:500], quote=False),
+            "output": html.escape(r.output[:excerpt_limit], quote=False),
         }
-        for r in body.records[:20]
+        for r in records
     ]
     records_json = json.dumps(records_data, ensure_ascii=False)
     from deeptutor.services.llm import complete
@@ -2008,13 +2014,18 @@ async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest
 @router.post("/progress/{book_id}/generate-from-reading")
 async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
     """Create a mastery curriculum from a private reading workspace."""
+    from deeptutor.config.settings import limits
     from deeptutor.reading.knowledge_capture import mastery_source_records
 
+    _validate_book_id(book_id)
+    caps = limits.topic_generation
     try:
         records = await asyncio.to_thread(
             mastery_source_records,
             body.workspace_id,
             material_ids=body.material_ids,
+            max_chars_per_material=caps.max_source_excerpt,
+            max_total_chars=caps.max_source_total,
         )
     except Exception as exc:
         from deeptutor.reading import ReadingError
@@ -2022,10 +2033,8 @@ async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
         if isinstance(exc, ReadingError):
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         raise
-    return await generate_from_notebook(
+    return await _generate_from_records(
         book_id,
-        GenerateFromNotebookRequest(
-            notebook_id=f"reading:{body.workspace_id}",
-            records=[NotebookRecordInput(**record) for record in records],
-        ),
+        [NotebookRecordInput(**record) for record in records],
+        excerpt_limit=caps.max_source_excerpt,
     )
