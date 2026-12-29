@@ -7451,5 +7451,15 @@
   "Read a table or graph": "Прочитати таблицю або графік",
   "Selected knowledge points": "Вибрані знання",
   "One year of DeepTutor. Thank you for learning with us.": "DeepTutor виповнився рік. Дякуємо, що навчаєтеся з нами.",
-  "Hide the anniversary effect": "Приховати ефект річниці"
+  "Hide the anniversary effect": "Приховати ефект річниці",
+  "Chapter study": "Вивчення розділу",
+  "Search original book pages": "Пошук сторінок оригіналу книги",
+  "DeepTutor learning space": "Навчальний простір DeepTutor",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Шукайте сторінки оригіналу за ключовим словом і одразу переходьте до сторінки PDF.",
+  "Search original book text, e.g. inverse matrix": "Пошук в оригінальному тексті, напр. обернена матриця",
+  "Enter a keyword to search.": "Введіть ключове слово для пошуку.",
+  "Search failed, please try again.": "Пошук не вдався, спробуйте ще раз.",
+  "No pages matched that keyword.": "Не знайдено сторінок із цим ключовим словом.",
+  "pages matched": "збігів на сторінках",
+  "PDF page": "Сторінка PDF"
 }

@@ -7415,5 +7415,15 @@
   "Read a table or graph": "Táblázat vagy grafikon értelmezése",
   "Selected knowledge points": "Kiválasztott ismeretek",
   "One year of DeepTutor. Thank you for learning with us.": "Egyéves a DeepTutor. Köszönjük, hogy velünk tanul.",
-  "Hide the anniversary effect": "Évfordulós effekt elrejtése"
+  "Hide the anniversary effect": "Évfordulós effekt elrejtése",
+  "Chapter study": "Fejezet tanulmányozása",
+  "Search original book pages": "Eredeti könyvoldalak keresése",
+  "DeepTutor learning space": "DeepTutor tanulási tér",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Kulcsszó alapján keresse az eredeti oldalakat, és ugorjon közvetlenül a PDF oldalára.",
+  "Search original book text, e.g. inverse matrix": "Keresés az eredeti szövegben, pl. inverz mátrix",
+  "Enter a keyword to search.": "Adjon meg egy keresési kulcsszót.",
+  "Search failed, please try again.": "A keresés nem sikerült, próbálja újra.",
+  "No pages matched that keyword.": "Egyetlen oldal sem tartalmazza a kulcsszót.",
+  "pages matched": "találat",
+  "PDF page": "PDF oldal"
 }

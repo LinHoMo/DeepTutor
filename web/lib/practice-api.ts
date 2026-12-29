@@ -80,6 +80,8 @@ function params(): string {
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
   }).toString()
 }
+export const requestFollowup = (id: number, body?: Record<string, unknown>, workspaceId?: string) =>
+  request<any>(`/questions/${id}/followup`, body ? json(body) : undefined, workspaceId)
 export const getPracticeSummary = () =>
   request<PracticeSummary>(`/summary?${params()}`)
 export const getPracticeQueue = () =>

@@ -7415,5 +7415,15 @@
   "Loading prerequisite checks…": "Loading prerequisite checks…",
   "Assessment limited to covered material": "Assessment limited to covered material",
   "One year of DeepTutor. Thank you for learning with us.": "One year of DeepTutor. Thank you for learning with us.",
-  "Hide the anniversary effect": "Hide the anniversary effect"
+  "Hide the anniversary effect": "Hide the anniversary effect",
+  "Chapter study": "Chapter study",
+  "Search original book pages": "Search original book pages",
+  "DeepTutor learning space": "DeepTutor learning space",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Search original pages by keyword and jump straight to the matching PDF page.",
+  "Search original book text, e.g. inverse matrix": "Search original book text, e.g. inverse matrix",
+  "Enter a keyword to search.": "Enter a keyword to search.",
+  "Search failed, please try again.": "Search failed, please try again.",
+  "No pages matched that keyword.": "No pages matched that keyword.",
+  "pages matched": "pages matched",
+  "PDF page": "PDF page"
 }

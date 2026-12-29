@@ -7451,5 +7451,15 @@
   "Read a table or graph": "Прочитать таблицу или график",
   "Selected knowledge points": "Выбранные знания",
   "One year of DeepTutor. Thank you for learning with us.": "DeepTutor исполнился год. Спасибо, что учитесь с нами.",
-  "Hide the anniversary effect": "Скрыть эффект годовщины"
+  "Hide the anniversary effect": "Скрыть эффект годовщины",
+  "Chapter study": "Изучение главы",
+  "Search original book pages": "Поиск страниц оригинала книги",
+  "DeepTutor learning space": "Учебное пространство DeepTutor",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Ищите страницы оригинала по ключевому слову и сразу переходите к нужной странице PDF.",
+  "Search original book text, e.g. inverse matrix": "Поиск в исходном тексте, напр. обратная матрица",
+  "Enter a keyword to search.": "Введите ключевое слово для поиска.",
+  "Search failed, please try again.": "Поиск не удался, попробуйте ещё раз.",
+  "No pages matched that keyword.": "Страниц с таким ключевым словом не найдено.",
+  "pages matched": "совпадений по страницам",
+  "PDF page": "Страница PDF"
 }

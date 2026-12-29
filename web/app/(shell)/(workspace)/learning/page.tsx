@@ -1,5 +1,5 @@
-import { LayoutLearningHome } from "@/features/ui-layout/slots"
+import { PersonalStudyPage } from "@/components/personal-study/PersonalStudyPage"
 
 export default function LearningPage() {
-  return <LayoutLearningHome />
+  return <PersonalStudyPage />
 }

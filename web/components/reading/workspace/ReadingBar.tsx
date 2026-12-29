@@ -106,6 +106,7 @@ export function ReadingBar({
   collection,
   companionOpen,
   onOpenCompanion,
+  studyAction,
 }: {
   backHref: string;
   collectionId: string;
@@ -128,6 +129,7 @@ export function ReadingBar({
   collection: WorkspaceMenuItem[];
   companionOpen: boolean;
   onOpenCompanion: () => void;
+  studyAction?: ReactNode;
 }) {
   const { t } = useTranslation();
   const shared = useReadingActions();
@@ -255,6 +257,7 @@ export function ReadingBar({
             {learning ? <Minimize2 size={14} /> : <Expand size={14} />}
           </BarButton>
         </span>
+        {studyAction}
         <WorkspaceMenu
           sections={menuSections}
           collection={collection}

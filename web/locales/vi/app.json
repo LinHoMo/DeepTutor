@@ -7415,5 +7415,15 @@
   "Read a table or graph": "Đọc bảng hoặc biểu đồ",
   "Selected knowledge points": "Các kiến thức đã chọn",
   "One year of DeepTutor. Thank you for learning with us.": "Một năm cùng DeepTutor. Cảm ơn bạn đã đồng hành học tập cùng chúng tôi.",
-  "Hide the anniversary effect": "Ẩn hiệu ứng kỷ niệm"
+  "Hide the anniversary effect": "Ẩn hiệu ứng kỷ niệm",
+  "Chapter study": "Học chương chi tiết",
+  "Search original book pages": "Tìm trang gốc của sách",
+  "DeepTutor learning space": "Không gian học tập DeepTutor",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Tìm trang gốc theo từ khóa và nhảy thẳng tới trang PDF tương ứng.",
+  "Search original book text, e.g. inverse matrix": "Tìm trong văn bản gốc (vd: ma trận nghịch đảo)",
+  "Enter a keyword to search.": "Nhập từ khóa để tìm kiếm.",
+  "Search failed, please try again.": "Tìm kiếm thất bại, vui lòng thử lại.",
+  "No pages matched that keyword.": "Không có trang nào khớp từ khóa đó.",
+  "pages matched": "trang khớp",
+  "PDF page": "Trang PDF"
 }
