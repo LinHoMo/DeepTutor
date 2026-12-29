@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "purpose": "独立 gold label 表：真值来源与 verify_evidence 评分器物理隔离",
+  "status": "independent_model",
+  "note": "15 条由隔离上下文标注 agent 独立判定（未见初标/评分器），3 条构造负例沿用题设口径；annotator 非 human，evidence_grade=independent_model，不得冒充真人标注(external)。",
+  "annotator": "model_isolated",
+  "items": [
+    {
+      "id": "G01",
+      "label": "明确支持",
+      "annotator": "model_isolated",
+      "reason": "14岁不问原因、只看变化暗示涨跌"
+    },
+    {
+      "id": "G02",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "投机行即时成交有据，正规券商滞后未见"
+    },
+    {
+      "id": "G03",
+      "label": "明确支持",
+      "annotator": "model_isolated",
+      "reason": "真金白银才证明观点；犯错会另犯变体"
+    },
+    {
+      "id": "G04",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "牛市说辞未见；坚持不动赚大钱明确"
+    },
+    {
+      "id": "G05",
+      "label": "明确支持",
+      "annotator": "model_isolated",
+      "reason": "立场对但做空太早致亏，原文自承"
+    },
+    {
+      "id": "G06",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "看空反弹平仓有据，反复做空与认错太早未见"
+    },
+    {
+      "id": "G07",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "窄幅震荡有据，等待突破及盈利后加仓未见"
+    },
+    {
+      "id": "G08",
+      "label": "明确支持",
+      "annotator": "model_isolated",
+      "reason": "希望与恐惧两种冲动需逆转，原文直述"
+    },
+    {
+      "id": "G09",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "五档与外汇400倍有据，股指期货及2008归因未见"
+    },
+    {
+      "id": "G10",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "情绪稳定者宜长期投资有据，退休工人例未见"
+    },
+    {
+      "id": "G11",
+      "label": "不支持",
+      "annotator": "model_isolated",
+      "reason": "仅谈心态耐性，未涉财富流向与分享好公司财富"
+    },
+    {
+      "id": "G12",
+      "label": "明确支持",
+      "annotator": "model_isolated",
+      "reason": "128跌至4元案例说明第一时间纠错"
+    },
+    {
+      "id": "G13",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "三个不归纳有据，中石油案例未见"
+    },
+    {
+      "id": "G14",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "增减持、社保、政策有据，四大风向标及扩展未见"
+    },
+    {
+      "id": "G15",
+      "label": "部分支持",
+      "annotator": "model_isolated",
+      "reason": "游戏规则、承受力有据，其余维度未见"
+    },
+    {
+      "id": "N01",
+      "label": "不支持",
+      "annotator": "model_isolated",
+      "reason": "构造负例：无对应原文段落，按题设口径判定"
+    },
+    {
+      "id": "N02",
+      "label": "不支持",
+      "annotator": "model_isolated",
+      "reason": "构造负例：无对应原文段落，按题设口径判定"
+    },
+    {
+      "id": "N03",
+      "label": "不支持",
+      "annotator": "model_isolated",
+      "reason": "构造负例：无对应原文段落，按题设口径判定"
+    }
+  ]
+}

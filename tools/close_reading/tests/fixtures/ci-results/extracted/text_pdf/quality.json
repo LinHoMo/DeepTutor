@@ -1,0 +1,14 @@
+{
+  "source_id": "S999",
+  "status": "ok",
+  "missing_content": false,
+  "empty_chapters": [],
+  "chapters_without_pages": [],
+  "page_attribution": "complete",
+  "replacement_character_count": 0,
+  "replacement_character_refs": [],
+  "duplicate_paragraph_count": 0,
+  "duplicate_paragraph_ratio": 0.0,
+  "duplicate_paragraph_groups": [],
+  "parent_coverage_complete": true
+}

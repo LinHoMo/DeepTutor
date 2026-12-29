@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "FunnelRead（漏斗精读）",
+    "description": "把长文本读成可核对的知识：每条主张带原文锚点，每个章节留下机器可验证的痕迹。范围契约、章节处置、三档门禁与不可变发布由DeepTutor 本机 Python 内核执行，模型只负责阅读与解释。",
+    "detail": "docs/DETAIL.md"
+  }
+}

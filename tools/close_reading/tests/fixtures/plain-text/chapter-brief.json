@@ -1,0 +1,64 @@
+{
+  "schema_version": "1.0",
+  "chapter_id": "S900#C002",
+  "source_id": "S900",
+  "title": "第一章 先看事实",
+  "section_path": ["纯文本样本：如何判断一个观点", "第一章 先看事实"],
+  "status": "complete",
+  "coverage": {
+    "paragraphs_total": 2,
+    "paragraphs_covered": 2,
+    "paragraph_refs": ["S900#C002-P0001-P0002"],
+    "complete": true
+  },
+  "themes": [
+    {
+      "theme": "事实与结论的区分",
+      "summary": "事实可独立核对，结论是对事实的解释；混在一起就无法判断可靠性。",
+      "claim_ids": ["S900-A01", "S900-A02"]
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "S900-A01",
+      "claim": "事实可以被独立核对，结论是有人对事实的解释。",
+      "evidence_type": "原文陈述",
+      "evidence": "原文用事实与结论的对照说明两者不能混为一谈。",
+      "source_refs": ["S900#C002-P0001"],
+      "confidence": "高",
+      "counter_evidence": []
+    },
+    {
+      "claim_id": "S900-A02",
+      "claim": "判断一句话是否可靠，要看它能否指向具体段落、数据记录或可复现的观察。",
+      "evidence_type": "原文陈述",
+      "evidence": "原文给出一个可操作的检查问题。",
+      "source_refs": ["S900#C002-P0002"],
+      "confidence": "高",
+      "counter_evidence": []
+    }
+  ],
+  "actions": [
+    {
+      "step": 1,
+      "action": "读到结论时，先找它对应的事实锚点。",
+      "basis": "综合归纳",
+      "prerequisites": ["已读到原文，而非只看摘要"],
+      "notes": ["找不到锚点时，把结论降级为观点"],
+      "source_refs": ["S900#C002-P0001", "S900#C002-P0002"]
+    }
+  ],
+  "boundaries": [
+    {
+      "issue": "可复现观察本身也可能有误差，不能把一次观察当成普遍规律。",
+      "type": "局限",
+      "source_refs": ["S900#C002-P0002"]
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "什么算足够独立的核对？",
+      "reason": "原文给了方向，但没有给出核对标准。"
+    }
+  ]
+}

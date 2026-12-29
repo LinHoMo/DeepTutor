@@ -1,0 +1,325 @@
+{
+  "schema_version": "1.3",
+  "accepted_schema_versions": [
+    "1.0",
+    "1.1",
+    "1.2",
+    "1.3"
+  ],
+  "description": "FunnelRead JSON 输出契约的唯一机器可读来源。validate_output.py 与 references/output-schema.md 的枚举表都由本文件生成/校验，改契约先改这里。",
+  "patterns": {
+    "source_id": "^S\\d{3}$",
+    "argument_id": "^S\\d{3}-A\\d{2}$",
+    "source_ref": "^S\\d{3}#C\\d{3}-P\\d{4}(?:(?:-|~)P\\d{4})?$|^S\\d{3}#p\\.\\d+(?:-\\d+)?$|^S\\d{3}#section:.+$"
+  },
+  "enums": {
+    "mode": [
+      "single",
+      "multi"
+    ],
+    "text_type": [
+      "book",
+      "paper",
+      "report",
+      "article",
+      "mixed",
+      "other"
+    ],
+    "extraction_status": [
+      "complete",
+      "partial",
+      "unknown",
+      "insufficient"
+    ],
+    "action_basis": [
+      "原文方法",
+      "综合归纳",
+      "解读",
+      "原文事实",
+      "历史案例",
+      "作者价值主张"
+    ],
+    "limitation_type": [
+      "局限",
+      "争议",
+      "事实风险",
+      "信息缺失"
+    ],
+    "relationship_type": [
+      "互补",
+      "对立",
+      "并列"
+    ],
+    "confidence": [
+      "高",
+      "中",
+      "低"
+    ],
+    "evidence_type": [
+      "原文陈述",
+      "数据",
+      "案例",
+      "推理",
+      "权威引用"
+    ],
+    "consensus_independence": [
+      "独立验证",
+      "共享常识",
+      "单一来源扩展"
+    ],
+    "coverage_scope": [
+      "full",
+      "thematic"
+    ],
+    "reading_mode": [
+      "fresh",
+      "incremental",
+      "legacy"
+    ],
+    "chapter_disposition_status": [
+      "read_cited",
+      "read_background",
+      "read_excluded",
+      "not_read",
+      "inherited_unverified",
+      "empty"
+    ],
+    "statement_type": [
+      "原文主张",
+      "综合归纳",
+      "解读"
+    ],
+    "reader_status": [
+      "not_tested",
+      "selftest",
+      "model_blind",
+      "blind"
+    ],
+    "verifiability": [
+      "confirmed",
+      "unverifiable"
+    ]
+  },
+  "required_keys": {
+    "root": [
+      "schema_version",
+      "mode",
+      "metadata",
+      "action_guide",
+      "ai_usage",
+      "application_boundary",
+      "limitations",
+      "interpretations"
+    ],
+    "metadata": [
+      "title",
+      "source_ids",
+      "text_type",
+      "extraction_status",
+      "missing_information"
+    ],
+    "metadata.reading_coverage": [
+      "file",
+      "covered_chunks",
+      "total_chunks",
+      "complete"
+    ],
+    "metadata.reading_contract": [
+      "scope",
+      "reading_mode",
+      "target_chapters",
+      "target_themes",
+      "chapter_disposition_file",
+      "source_manifest_sha256"
+    ],
+    "metadata.citation_coverage": [
+      "chapters_with_text",
+      "chapters_cited",
+      "cited_ratio",
+      "uncited_chapters"
+    ],
+    "metadata.visual_review": [
+      "file",
+      "status",
+      "pages_reviewed"
+    ],
+    "action_guide[]": [
+      "step",
+      "action",
+      "basis",
+      "prerequisites",
+      "notes",
+      "source_refs"
+    ],
+    "ai_usage": [
+      "applicable_scenarios",
+      "prerequisites",
+      "reasoning_boundaries",
+      "complementary_contexts"
+    ],
+    "application_boundary": [
+      "assumptions",
+      "applicable_contexts",
+      "excluded_contexts",
+      "source_refs"
+    ],
+    "limitations[]": [
+      "issue",
+      "type",
+      "source_refs"
+    ],
+    "interpretations[]": [
+      "content",
+      "basis_refs"
+    ],
+    "core_topic": [
+      "question",
+      "conclusion",
+      "source_refs"
+    ],
+    "logic_framework[]": [
+      "step",
+      "title",
+      "summary",
+      "source_refs"
+    ],
+    "audience": [
+      "target_readers",
+      "problems_solved"
+    ],
+    "core_arguments[]": [
+      "argument",
+      "evidence",
+      "source_refs"
+    ],
+    "core_arguments_1_3[]": [
+      "statement_type"
+    ],
+    "core_arguments[].evidence[]": [
+      "claim",
+      "source_refs"
+    ],
+    "counter_evidence[]": [
+      "claim",
+      "source_refs"
+    ],
+    "theme_tree[]": [
+      "theme",
+      "summary",
+      "chapter_ids",
+      "argument_ids",
+      "source_refs"
+    ],
+    "key_concepts[]": [
+      "term",
+      "definition",
+      "source_refs"
+    ],
+    "single.root": [
+      "core_topic",
+      "logic_framework",
+      "audience",
+      "core_arguments",
+      "key_concepts"
+    ],
+    "multi.root": [
+      "documents",
+      "category_list",
+      "consensus_lib",
+      "divergence_list",
+      "integrated_framework"
+    ],
+    "documents[]": [
+      "source_id",
+      "title",
+      "core_topic",
+      "core_arguments",
+      "extraction_status"
+    ],
+    "category_list[]": [
+      "category",
+      "characteristics",
+      "source_ids",
+      "relationships"
+    ],
+    "category_list[].relationships[]": [
+      "target_category",
+      "type",
+      "rationale"
+    ],
+    "consensus_lib[]": [
+      "category",
+      "consensus",
+      "source_ids",
+      "source_refs",
+      "complementary_points"
+    ],
+    "divergence_list[]": [
+      "topic",
+      "positions",
+      "agreement",
+      "context_differences",
+      "evidence_assessment"
+    ],
+    "divergence_list[].positions[]": [
+      "position",
+      "source_ids",
+      "arguments",
+      "source_refs"
+    ],
+    "integrated_framework": [
+      "core_topic",
+      "logic_framework",
+      "audience"
+    ]
+  },
+  "optional_keys": {
+    "core_arguments[]": [
+      "display",
+      "verifiability",
+      "verifiability_reason"
+    ],
+    "core_arguments[].display": [
+      "title",
+      "summary",
+      "key_points",
+      "aliases",
+      "tags"
+    ]
+  },
+  "ref_formats": [
+    {
+      "form": "Sxxx#Cxxx-Pxxxx",
+      "meaning": "章节内单个段落"
+    },
+    {
+      "form": "Sxxx#Cxxx-Pxxxx-Pxxxx 或 ~",
+      "meaning": "段落区间，起止锚点都必须存在"
+    },
+    {
+      "form": "Sxxx#p.N",
+      "meaning": "PDF 物理页，可写 p.12-14"
+    },
+    {
+      "form": "Sxxx#section:章节名",
+      "meaning": "章节锚点，无需段落号"
+    }
+  ],
+  "rules": [
+    "metadata.source_ids 不得重复，且每条引用前缀必须出现在其中",
+    "仅段落号而无章节号的 Sxxx#Pxxxx 已被禁止",
+    "单文本模式在 extraction_status=complete 时 core_arguments 不得为空，每项 source_refs 也不得为空",
+    "schema 1.2/1.3 单文本 complete 必须提供 theme_tree；每个 theme 至少引用一个 core_argument",
+    "schema 1.2/1.3 单文本每条 core_arguments 必须带非空 section_path（部→章→节标题链）",
+    "theme_tree[].argument_ids 必须引用已定义的 core_arguments；chapter_ids 必须匹配 Cxxx",
+    "schema 1.3 单文本必须声明 metadata.reading_contract 与 metadata.citation_coverage",
+    "schema 1.3 每条 core_argument 必须声明 statement_type；综合归纳/解读还必须提供非空 basis_refs",
+    "core_arguments[].display 是可选的“人类投影层”：title（≤18 字）与 summary（≤80 字）必填；它不改变 argument、evidence、source_refs 或任何审计判断",
+    "schema 1.3 reading_contract.scope=full 时所有有正文章节必须 read_cited/read_background/read_excluded；thematic 时目标章节必须读完，范围外可 not_read/inherited_unverified",
+    "多文本模式 documents 至少两份，source_id 必须唯一并属于 metadata.source_ids",
+    "consensus_lib[].source_ids 至少两个不同来源；只有一个来源的结论应改写为互补点",
+    "divergence_list[] 的 classification 只允许「实质分歧」「口径差异」",
+    "core_arguments[].verifiability 是可选的论点级可验证性：confirmed（原文支持）或 unverifiable（原文未提供依据）。它独立于 confidence——confidence 表示多确定，verifiability 表示书里有没有依据。",
+    "verifiability=unverifiable 时必须提供非空 verifiability_reason，说明缺什么依据；不得把无法确认的论点伪装成 confirmed。"
+  ]
+}

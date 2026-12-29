@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "source_id": "S999",
+  "source": "content.structured.md",
+  "source_location": "ingested file fed to the chunker; use source_path for the original book",
+  "title": "夹具书",
+  "format": "pdf",
+  "extractor": "text",
+  "details": {
+    "encoding": "ascii"
+  },
+  "statistics": {
+    "chapter_count": 1,
+    "paragraph_count": 7,
+    "character_count": 1443,
+    "parent_chunk_count": 1,
+    "child_chunk_count": 2
+  },
+  "status": "complete",
+  "quality_status": "ok",
+  "warnings": [],
+  "files": [
+    "manifest.json",
+    "content.md",
+    "parents.jsonl",
+    "children.jsonl",
+    "quality.json"
+  ],
+  "original_filename": "text_pdf.pdf",
+  "source_sha256": "6477E0FD0A800973B26A498BE547068AFE1E5182D26E6B789706253BF7699E88",
+  "source_bytes": 59822,
+  "source_pages": 1,
+  "source_path": "sources/S999.pdf",
+  "extraction": {
+    "backend": "text",
+    "total_pages": 1,
+    "scope": "1-1",
+    "paths_scrubbed": "本地绝对路径已移除，夹具只保留可复现字段"
+  },
+  "ingested_format": "markdown"
+}

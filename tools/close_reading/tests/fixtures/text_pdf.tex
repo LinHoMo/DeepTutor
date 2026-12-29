@@ -1,0 +1,28 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.5cm]{geometry}
+\title{Text-Layer Extraction Regression Paper}
+\author{FunnelRead fixture}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Abstract}
+This synthetic paper exists only to exercise the text-layer PDF path. It is not a real publication and contains no factual claims. The pipeline must preserve section order, paragraph boundaries, and stable anchors after extraction.
+
+\section{Method}
+A text-based PDF is generated from this LaTeX source with pdfLaTeX. A standard PDF text extractor converts the file to plain Markdown. The resulting Markdown is passed to the same book normalizer used for EPUB and OCR output. Each paragraph should receive a unique anchor.
+
+\subsection{Instrumentation}
+The regression records chapter count, parent chunk count, and parent coverage. It also checks that the JSON output validates against the published schema. No semantic quality is claimed.
+
+\section{Results}
+The text layer should be searchable and should not require OCR. Repeated extraction should produce stable chapter and paragraph counts. If these properties fail, the PDF text path is broken independently of the scanner path.
+
+\section{Discussion}
+This fixture complements, but does not replace, tests on real PDFs. A real text-based publication may contain footnotes, columns, or embedded figures that this fixture does not model. Those cases require separate review.
+
+\section{Limitations}
+The fixture is written in English to avoid font dependencies. It verifies plumbing only. It does not prove that any particular PDF extractor handles all real-world layouts.
+
+\end{document}

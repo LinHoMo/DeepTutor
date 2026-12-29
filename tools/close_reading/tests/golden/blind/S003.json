@@ -1,0 +1,21 @@
+{
+  "source_id": "S003",
+  "reader_type": "model_isolated",
+  "reader_code": "iso-reader-s003-v3",
+  "scorer_type": "model_isolated",
+  "scorer_code": "iso-scorer-s003-v3",
+  "asset_sha256": "038B2A0308DA05303D1102FE6A96C6F1DAB27461B4FCB07A1C338F55FD2649F8",
+  "judging_rule": {
+    "min_point_ratio": 0.6667,
+    "no_contrary_statement": true
+  },
+  "correct_count": 6,
+  "not_toc_count": 5,
+  "total": 6,
+  "evidence_grade": "independent_model",
+  "pass": true,
+  "note": "0.24.0：资产升 v3（受控修订，闭合题库 Q3/Q5 覆盖缺口）。v2 曾把旧要点里未登记为证据的原文短语移除，导致题库 Q3 的得分点在资产中零命中而判否；v3 用 revise_asset 补丁把已引用段落里的这些原文登记为 evidence（A03 增 3 条、A04 增 2 条、A11 增 1 条，全部逐字切片，锚点仍是 C003-P0001 / C003-P0004 / C006-P0010，不新增章节引用），并让 argument 与常显要点覆盖它们。提取层、置信度、阅读契约未改。交付稿变化后**重跑隔离交叉验证**：答题 agent 只读交付稿与题干，判卷 agent 只读题库要点/答卷/真源资产。6/6 正确、5/6 非目录可答，锚点 15/15 可解析。逐题见 project/_tooling/fullread/s003-v3-blind-scored.json。非真人盲评。",
+  "asset_sha256_previous": "7B2582FE4F8CF11839888793DFDBF58A9A7820324EC0BFCB2B18666066694BE3",
+  "reviewed_at": "2026-12-13",
+  "asset_sha256_previous_2": "2DFB5DA9233B1A010FC98F050BDBD65BD55AC92F3207F959E5D1480842372327"
+}

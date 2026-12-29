@@ -1,0 +1,255 @@
+{
+  "schema_version": "1.3",
+  "mode": "single",
+  "metadata": {
+    "title": "纯文本样本：如何判断一个观点（漏斗精读）",
+    "source_ids": ["S900"],
+    "text_type": "article",
+    "extraction_status": "complete",
+    "missing_information": [
+      "标题章 S900#C001 没有正文，未用于任何结论。"
+    ],
+    "reference_policy": "引用均为定位到已读段落的锚点；无页码，按章节段落引用。",
+    "reading_coverage": {
+      "file": "reading-coverage.json",
+      "covered_chunks": 3,
+      "total_chunks": 3,
+      "complete": true
+    },
+    "extraction_budget_note": "短文本按实际主题提炼，不凑满预算。",
+    "asset_version": "v1",
+    "reader_status": "selftest",
+    "coverage_mode": "full",
+    "reading_contract": {
+      "scope": "full",
+      "reading_mode": "fresh",
+      "target_chapters": [],
+      "target_themes": [],
+      "chapter_disposition_file": "quality/chapter-disposition.json",
+      "source_manifest_sha256": "DC8820D1236FFA023B69D8510CA75DF5F808BC4984DF7D42462238A394B622E2"
+    },
+    "citation_coverage": {
+      "chapters_with_text": 3,
+      "chapters_cited": 3,
+      "cited_ratio": 1.0,
+      "uncited_chapters": []
+    }
+  },
+  "core_topic": {
+    "question": "怎样判断一个观点是否可靠，而不是把结论当成事实？",
+    "conclusion": "先找事实锚点，再问适用边界，最后主动寻找反证；三步都过，观点才值得采信。",
+    "source_refs": ["S900#C002-P0001", "S900#C003-P0001", "S900#C004-P0001"]
+  },
+  "theme_tree": [
+    {
+      "theme": "事实与结论",
+      "summary": "先区分可核对的事实与对事实的解释。",
+      "chapter_ids": ["C002"],
+      "argument_ids": ["S900-A01", "S900-A02"],
+      "source_refs": ["S900#C002-P0001", "S900#C002-P0002"]
+    },
+    {
+      "theme": "适用边界",
+      "summary": "任何方法都要先问在什么条件下成立、什么条件下失效。",
+      "chapter_ids": ["C003"],
+      "argument_ids": ["S900-A03"],
+      "source_refs": ["S900#C003-P0001"]
+    },
+    {
+      "theme": "反证检验",
+      "summary": "主动寻找反证，避免只收集支持自己的材料。",
+      "chapter_ids": ["C004"],
+      "argument_ids": ["S900-A04"],
+      "source_refs": ["S900#C004-P0001"]
+    }
+  ],
+  "logic_framework": [
+    {
+      "step": 1,
+      "title": "先看事实",
+      "summary": "区分可独立核对的事实与对事实的解释。",
+      "source_refs": ["S900#C002-P0001"]
+    },
+    {
+      "step": 2,
+      "title": "再看边界",
+      "summary": "任何方法都有适用条件，局部经验不能当普遍规律。",
+      "source_refs": ["S900#C003-P0001"]
+    },
+    {
+      "step": 3,
+      "title": "最后看反证",
+      "summary": "只找支持材料会越来越自信地犯错，主动找反证成本最低。",
+      "source_refs": ["S900#C004-P0001"]
+    }
+  ],
+  "audience": {
+    "target_readers": ["需要判断信息可靠性的普通读者", "做研究或写作的人"],
+    "problems_solved": ["把结论误当事实", "脱离条件套用方法", "只收集支持自己的材料"]
+  },
+  "core_arguments": [
+    {
+      "argument_id": "S900-A01",
+      "argument": "事实可以被独立核对，结论是有人对事实的解释；两者混在一起就无法判断可靠性。",
+      "statement_type": "综合归纳",
+      "basis_refs": ["S900#C002-P0001"],
+      "evidence": [
+        {
+          "claim": "事实是可以被独立核对的东西，结论是有人对事实的解释。",
+          "source_refs": ["S900#C002-P0001"]
+        }
+      ],
+      "source_refs": ["S900#C002-P0001"],
+      "section_path": ["纯文本样本：如何判断一个观点", "第一章 先看事实"],
+      "confidence": "中",
+      "confidence_basis": "原文直接给出事实与结论的定义对照。",
+      "evidence_type": "原文陈述",
+      "counter_evidence": [],
+      "display": {
+        "title": "事实与结论要分开",
+        "summary": "事实可独立核对，结论是对事实的解释；混在一起就无法判断可靠性。",
+        "key_points": ["事实指向可核对的段落、数据或观察", "结论是人对事实的解释，不是事实本身"],
+        "aliases": [],
+        "tags": ["可靠性", "事实与结论"]
+      }
+    },
+    {
+      "argument_id": "S900-A02",
+      "argument": "判断一句话是否可靠，要看它能否指向具体段落、数据记录或可复现的观察。",
+      "statement_type": "综合归纳",
+      "basis_refs": ["S900#C002-P0002"],
+      "evidence": [
+        {
+          "claim": "原文给出一个可操作的检查问题。",
+          "source_refs": ["S900#C002-P0002"]
+        }
+      ],
+      "source_refs": ["S900#C002-P0002"],
+      "section_path": ["纯文本样本：如何判断一个观点", "第一章 先看事实"],
+      "confidence": "中",
+      "confidence_basis": "原文直接给出可操作的检查问题。",
+      "evidence_type": "原文陈述",
+      "counter_evidence": [],
+      "display": {
+        "title": "可靠性要能指向锚点",
+        "summary": "判断一句话是否可靠，看它能否指向具体段落、数据记录或可复现观察。",
+        "key_points": ["可靠性以可定位锚点为前提", "找不到锚点时，把结论降级为观点"],
+        "aliases": [],
+        "tags": ["可靠性", "锚点"]
+      }
+    },
+    {
+      "argument_id": "S900-A03",
+      "argument": "任何方法都有适用条件，脱离条件谈方法会把局部经验当成普遍规律。",
+      "statement_type": "综合归纳",
+      "basis_refs": ["S900#C003-P0001"],
+      "evidence": [
+        {
+          "claim": "原文要求先问结论在什么情况下成立、什么情况下失效。",
+          "source_refs": ["S900#C003-P0001"]
+        }
+      ],
+      "source_refs": ["S900#C003-P0001"],
+      "section_path": ["纯文本样本：如何判断一个观点", "第二章 再看边界"],
+      "confidence": "中",
+      "confidence_basis": "原文直接陈述任何方法都有适用条件。",
+      "evidence_type": "原文陈述",
+      "counter_evidence": [],
+      "display": {
+        "title": "方法先问适用条件",
+        "summary": "任何方法都有适用条件，脱离条件会把局部经验当普遍规律。",
+        "key_points": ["先问在什么情况下成立", "再问在什么情况下失效"],
+        "aliases": [],
+        "tags": ["边界", "适用条件"]
+      }
+    },
+    {
+      "argument_id": "S900-A04",
+      "argument": "只找支持自己的材料会得到越来越自信的错误，主动寻找反证是成本最低的可靠性判断方式。",
+      "statement_type": "综合归纳",
+      "basis_refs": ["S900#C004-P0001"],
+      "evidence": [
+        {
+          "claim": "原文把主动寻找反证称为成本最低的判断方式。",
+          "source_refs": ["S900#C004-P0001"]
+        }
+      ],
+      "source_refs": ["S900#C004-P0001"],
+      "section_path": ["纯文本样本：如何判断一个观点", "第三章 最后看反证"],
+      "confidence": "中",
+      "confidence_basis": "原文直接说明只找支持材料会得到自信的错误。",
+      "evidence_type": "原文陈述",
+      "counter_evidence": [],
+      "display": {
+        "title": "主动找反证",
+        "summary": "只找支持材料会得到自信的错误；主动寻找反证是成本最低的检验。",
+        "key_points": ["只收集支持材料会越来越自信地犯错", "反证不足时降低置信度"],
+        "aliases": [],
+        "tags": ["反证", "可靠性"]
+      }
+    }
+  ],
+  "key_concepts": [
+    {
+      "term": "事实",
+      "definition": "可以被独立核对的东西。",
+      "source_refs": ["S900#C002-P0001"]
+    },
+    {
+      "term": "反证",
+      "definition": "与当前观点相反或限定的材料，用来检验观点是否可靠。",
+      "source_refs": ["S900#C004-P0001"]
+    }
+  ],
+  "action_guide": [
+    {
+      "step": 1,
+      "action": "读到结论时，先找它对应的事实锚点：具体段落、数据记录或可复现观察。",
+      "basis": "综合归纳",
+      "prerequisites": ["已读到原文，而非只看摘要"],
+      "notes": ["找不到锚点时，把结论降级为观点"],
+      "source_refs": ["S900#C002-P0001", "S900#C002-P0002"]
+    },
+    {
+      "step": 2,
+      "action": "追问结论的适用条件，写清它在什么情况下成立、什么情况下失效。",
+      "basis": "综合归纳",
+      "prerequisites": ["已识别结论"],
+      "notes": ["条件缺失时标记为信息缺失"],
+      "source_refs": ["S900#C003-P0001"]
+    },
+    {
+      "step": 3,
+      "action": "主动搜集反证，再决定采信程度。",
+      "basis": "综合归纳",
+      "prerequisites": ["已形成初步判断"],
+      "notes": ["反证不足时降低 confidence"],
+      "source_refs": ["S900#C004-P0001"]
+    }
+  ],
+  "ai_usage": {
+    "applicable_scenarios": ["核查一段论述是否有事实依据", "评估方法论的适用范围", "写作前做反证检查"],
+    "prerequisites": ["提供原文或可定位段落", "明确要判断的具体结论"],
+    "reasoning_boundaries": ["不得替原文补事实锚点", "不得把未核对的观察写成普遍规律"],
+    "complementary_contexts": ["领域专家复核", "原始数据或实验记录"]
+  },
+  "application_boundary": {
+    "assumptions": ["文本中的事实陈述可以被外部材料核对"],
+    "applicable_contexts": ["评论、方法论、经验总结类文本的可靠性判断"],
+    "excluded_contexts": ["需要实时实验才能验证的结论", "纯审美或价值偏好判断"],
+    "source_refs": ["S900#C003-P0001", "S900#C004-P0001"]
+  },
+  "limitations": [
+    {
+      "issue": "原文没有给出“足够独立核对”的具体标准。",
+      "type": "局限",
+      "source_refs": ["S900#C002-P0002"]
+    }
+  ],
+  "interpretations": [
+    {
+      "content": "三步检查可以组合成一张阅读前检查表，但这是本资产的综合归纳，不是原文逐条列出的流程。",
+      "basis_refs": ["S900#C002-P0001", "S900#C003-P0001", "S900#C004-P0001"]
+    }
+  ]
+}

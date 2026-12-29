@@ -1,0 +1,21 @@
+{
+  "source_id": "S002",
+  "reader_type": "model_isolated",
+  "reader_code": "iso-reader-s002-v7",
+  "scorer_type": "model_isolated",
+  "scorer_code": "iso-scorer-s002-v7",
+  "asset_sha256": "BF5A1ED634C7A89BCBE3EB893BA94A1AE0B0ABCC09F1EDD1C824E507288E79E3",
+  "asset_sha256_previous": "6AA00C9BC8794646026D2CB3814D08BD02F39F93B235FD39BC4206AD3EFF8655",
+  "asset_sha256_previous_2": "FE02CBD231625B545F478F5D7B8BFE1DFF4AB6E100325D4B944DF4DAC5EEA738",
+  "judging_rule": {
+    "min_point_ratio": 0.6667,
+    "no_contrary_statement": true
+  },
+  "correct_count": 6,
+  "not_toc_count": 6,
+  "total": 6,
+  "evidence_grade": "independent_model",
+  "pass": true,
+  "note": "0.24.0：资产升 v7（只补人工 display.key_points，38 条论点 128 条完整句要点；argument/evidence/source_refs/section_path/confidence/reading_contract 未改）。交付稿版式同时变化（关键概念列表化、边界层标注反证引文、章节锚点整段），因此**重跑隔离交叉验证**而非沿用旧判定：答题 agent 只读交付稿 single/*.md 与 6 道题，判卷 agent 只读 rubric/答卷/真源资产，互相隔离。6/6 正确、6/6 非目录可答，锚点 17/17 可解析。逐题见 project/_tooling/fullread/s002-v7-blind-scored.json。非真人盲评。",
+  "reviewed_at": "2026-12-13"
+}
