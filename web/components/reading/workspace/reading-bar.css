@@ -1,0 +1,18 @@
+/* The bar shares the reader column, whose width is smaller than the viewport
+   when contents and the companion are docked. Keep history controls clickable. */
+.dt-reading-bar {
+  container-name: reader-bar;
+  container-type: inline-size;
+}
+
+@container reader-bar (max-width: 700px) {
+  .dt-reading-feature,
+  .dt-reading-collection {
+    display: none;
+  }
+  /* The collection crumb is the first segment on the left. Once it is
+     hidden there is nothing for the document crumb's slash to follow. */
+  .dt-reading-crumbs .dt-crumb-sep {
+    display: none;
+  }
+}
