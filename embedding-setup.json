@@ -1,8 +1,0 @@
-{
-  "embedding": {
-    "provider": "custom",
-    "model": "BAAI/bge-small-zh-v1.5",
-    "base_url": "http://127.0.0.1:8790/v1/embeddings",
-    "dimension": 512
-  }
-}

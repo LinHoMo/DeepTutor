@@ -33,8 +33,7 @@ def read_layers(workspace_id, start, end, tzid):
     lo, hi = start.timestamp(), end.timestamp()
 
     def day(ts):
-        # Float timestamps immediately before midnight can round into tomorrow.
-        return datetime.fromtimestamp(math.floor(ts), tz).date().isoformat()
+        return datetime.fromtimestamp(ts, tz).date().isoformat()
 
     reviews, footprints = {}, {}
 
@@ -80,14 +79,7 @@ def read_layers(workspace_id, start, end, tzid):
     with practice.connect() as db:
         # SQL fragments are local constants; both time bounds use parameters.
         for row in db.execute(
-            f"""
-            SELECT {_DUE_AT_SQL} AS due
-            FROM notebook_entries n
-            LEFT JOIN sessions s ON s.id=n.session_id
-            LEFT JOIN practice_review_state r ON r.entry_id=n.id
-            LEFT JOIN practice_retests d ON d.root_id=n.id
-            WHERE {scope} AND {_DUE_AT_SQL}>=? AND {_DUE_AT_SQL}<?
-            """,  # nosec B608
+            f"SELECT {_DUE_AT_SQL} AS due FROM notebook_entries n LEFT JOIN sessions s ON s.id=n.session_id LEFT JOIN practice_review_state r ON r.entry_id=n.id WHERE {scope} AND {_DUE_AT_SQL}>=? AND {_DUE_AT_SQL}<?",  # nosec B608
             (lo, hi),
         ):
             review(row[0]).practice += 1

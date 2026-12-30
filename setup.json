@@ -1,9 +1,0 @@
-{
-  "llm": {
-    "provider": "custom",
-    "model": "group/deepseek",
-    "base_url": "http://127.0.0.1:3425/v1",
-    "api_key_env": "DEEPTUTOR_SETUP_LLM_KEY",
-    "api_format": "openai_chat"
-  }
-}

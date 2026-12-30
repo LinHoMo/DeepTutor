@@ -1,7 +1,6 @@
 'use client'
 
 import Markdown from '@/components/common/MarkdownRenderer'
-import { Followup } from './Followup'
 import { practiceMarkdown } from '@/lib/practice-content'
 import { randomUuid } from '@/lib/random-uuid'
 import { useEffect, useRef, useState } from 'react'
@@ -9,7 +8,6 @@ import { useTranslation } from 'react-i18next'
 import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react'
 import {
   checkPracticeAnswer,
-  requestFollowup,
   getPracticeQuestion,
   PracticeRequestError,
   savePracticeReview,
@@ -103,13 +101,6 @@ export function PracticeSession({
           id={queue[index].id}
           workspaceId={queue[index].content_workspace_id}
           onBusy={setSaving}
-          onPracticed={questionId => {
-            const upcoming = queue.findIndex((ref, at) => at > index && ref.id === questionId &&
-              ref.content_workspace_id === queue[index].content_workspace_id)
-            if (upcoming < 0) return
-            setQueue(current => current.filter((_, at) => at !== upcoming))
-            setSaved(value => value + 1)
-          }}
           onSaved={(due, rating) => {
             if (rating === 'again') setQueue(current => [...current, current[index]])
             else setSaved(value => value + 1)
@@ -136,14 +127,12 @@ function PracticeTurn({
   id,
   workspaceId,
   onSaved,
-  onPracticed,
   onSkip,
   onBusy,
 }: {
   id: number
   workspaceId?: string
   onSaved: (due: number | null, rating: PracticeRating) => void
-  onPracticed: (id: number) => void
   onSkip: () => void
   onBusy: (busy: boolean) => void
 }) {
@@ -155,7 +144,6 @@ function PracticeTurn({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
-  const [reviewed, setReviewed] = useState<{ due: number; correct: boolean } | null>(null)
   const [reload, setReload] = useState(0)
   const pending = useRef(false)
   const submission = useRef<{
@@ -223,7 +211,6 @@ function PracticeTurn({
     }
   }
   function reset() {
-    setReviewed(null)
     setQuestion(null)
     setAnswer('')
     setRevealed(false)
@@ -356,7 +343,7 @@ function PracticeTurn({
             <div className="mt-6 space-y-5">
               <div className="rounded-xl bg-muted/50 p-4">
                 <p className="mb-3 text-sm font-semibold">
-                  {reviewed ? (reviewed.correct ? '原题已订正' : '请再次订正原题') : correct === null
+                  {correct === null
                     ? t('Compare your answer with the reference')
                     : correct
                       ? t('Correct')
@@ -379,30 +366,7 @@ function PracticeTurn({
                   )}
                 </div>
               </div>
-              <Followup
-                entryId={id}
-                request={body => requestFollowup(id, body, workspaceId)}
-                Markdown={Markdown}
-                onConflict={reset}
-                onBusy={saving => { setBusy(saving); onBusy(saving) }}
-                onChange={(questionId, result) => {
-                  if (questionId === id) setReviewed({ due: result.review_due_at, correct: result.correct })
-                  else {
-                    onPracticed(questionId)
-                    const due = result.progress.due_at
-                    if (due && result.progress.reason === 'waiting') {
-                      setReviewed(current => current && { ...current, due })
-                    }
-                  }
-                }}
-              />
-              {reviewed ? (
-                <button type="button" disabled={busy}
-                  className="rounded-xl bg-primary px-5 py-2.5 text-primary-foreground"
-                  onClick={() => onSaved(reviewed.due, reviewed.correct ? 'good' : 'again')}>
-                  下一题
-                </button>
-              ) : correct !== null ? (
+              {correct !== null ? (
                 <div className="flex flex-wrap items-center justify-between gap-4">
                   <p className="text-xs text-muted-foreground">
                     {correct

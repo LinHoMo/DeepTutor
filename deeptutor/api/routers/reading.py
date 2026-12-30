@@ -33,7 +33,6 @@ from pydantic import BaseModel, Field, model_validator
 
 from deeptutor.learning.storage import LearningStore
 from deeptutor.multi_user.learning_access import (
-    allowed_reading_extensions,
     assert_learning_material,
     assert_learning_material_mutation,
     current_learning_policy,
@@ -53,7 +52,6 @@ from deeptutor.reading import (
     format_outline,
 )
 from deeptutor.reading.captions import caption_material_media, captions_enabled
-from deeptutor.reading.chapter_study import chapter_details, save_study, study_chapter
 from deeptutor.reading.ingestion import (
     MAX_TRANSCRIPT_BYTES,
     ReadingIngestionService,
@@ -1295,37 +1293,6 @@ async def get_unit(material_id: str, locator: int) -> UnitText:
             unit=manifest.unit,
             text=store.unit_text(material_id, locator),
         )
-    except Exception as exc:
-        raise _http_error(exc) from exc
-
-
-def _assert_chapter_access(material_id: str) -> None:
-    assert_learning_material(material_id)
-    allowed = allowed_reading_extensions()
-    if allowed is not None and "guided_learning" not in allowed:
-        raise PermissionError("此账号未获授权使用精读。")
-
-
-@router.get("/materials/{material_id}/chapter-study")
-async def read_chapter(
-    material_id: str, locator: int = Query(ge=1), symbol: str = Query("", max_length=48)
-) -> dict[str, Any]:
-    try:
-        _assert_chapter_access(material_id)
-        return await asyncio.to_thread(chapter_details, _store(), material_id, locator, symbol)
-    except Exception as exc:
-        raise _http_error(exc) from exc
-
-
-@router.post("/materials/{material_id}/chapter-study")
-async def generate_chapter(material_id: str, locator: int = Query(ge=1)) -> dict[str, Any]:
-    try:
-        _assert_chapter_access(material_id)
-        store = _store()
-        study = await study_chapter(store, material_id, locator)
-        _assert_chapter_access(material_id)
-        await asyncio.to_thread(save_study, store, material_id, study)
-        return study
     except Exception as exc:
         raise _http_error(exc) from exc
 

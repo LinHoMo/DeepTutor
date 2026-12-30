@@ -302,16 +302,3 @@ dmypy.json
 *.mp3
 *.wav
 *.ogg
-
-# ============================================
-# Local deployment additions (LinHoMo fork)
-# ============================================
-models/
-/tmp/
-*.onnx
-*.safetensors
-*.pth
-*.pt
-*.whl
-.env.*
-!.env.example
