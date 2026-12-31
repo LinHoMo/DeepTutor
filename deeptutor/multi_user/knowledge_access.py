@@ -240,7 +240,26 @@ def list_visible_knowledge_bases() -> list[dict[str, Any]]:
         catalog_rows = knowledge_catalog()
         if viewer is None:
             return catalog_rows
-        return [item for item in catalog_rows if item["workspace_id"] == viewer]
+        # The knowledge-center / learning-library view carries the active
+        # workspace scope, while catalog_management installs no workspace
+        # scope. Resolve that workspace's mounted KBs so the view shows what
+        # the workspace actually uses, not only KBs created inside it.
+        # Without an explicit mount policy keep the owned-only default
+        # (General/account viewers have origin "" and resolve to the account
+        # library rows, matching resources.resource_catalog()).
+        from deeptutor.services.workspace.context import workspace_context
+
+        owned = [item for item in catalog_rows if item["workspace_id"] == viewer]
+        with workspace_context(viewer):
+            selected = current_resources().knowledge_bases
+        if selected is None:
+            return owned
+        allowed = {canonical_kb_id(ref) for ref in selected}
+        return [
+            item
+            for item in catalog_rows
+            if item["workspace_id"] == viewer or canonical_kb_id(item["id"]) in allowed
+        ]
     selected = current_resources().knowledge_bases
     if selected is None:
         own = _list_visible_knowledge_bases()
