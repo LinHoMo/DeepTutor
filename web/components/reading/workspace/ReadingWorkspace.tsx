@@ -61,6 +61,7 @@ import {
 } from "./WorkspaceChrome";
 import { ReadingCompanion } from "./ReadingCompanion";
 import { CompanionHead, ReadingBar } from "./ReadingBar";
+import { ChapterStudyPanel } from "@/components/personal-study/ChapterStudyPanel";
 import {
   WorkspaceMenuContext,
   type WorkspaceMenuItem,
@@ -135,7 +136,7 @@ export function ReadingWorkspacePage() {
   // and `useParams` does not follow that — `usePathname` does.
   const sessionIdParam = readingSessionIdFromPath(usePathname());
   const router = useRouter();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   // The shell only needs to *send* (guided one-click prompts). Rendering the
   // transcript, editing, branching and cancelling all belong to the companion,
   // which reads them off the same context.
@@ -191,6 +192,7 @@ export function ReadingWorkspacePage() {
   const [isDocked, setIsDocked] = useState(false);
   // The bar's place for the open document's title row (see ReaderPane).
   const [docSlot, setDocSlot] = useState<HTMLDivElement | null>(null);
+  const [studyOpen, setStudyOpen] = useState(false);
 
   useEffect(() => {
     const docked = window.matchMedia("(min-width: 1024px)");
@@ -501,6 +503,17 @@ export function ReadingWorkspacePage() {
             navigatorOpen={navigatorOpen}
             onToggleNavigator={() => toggleNavigator(!navigatorOpen)}
             docSlot={setDocSlot}
+            studyAction={
+              activeTab && materialReady ? (
+                <button
+                  type="button"
+                  onClick={() => setStudyOpen(true)}
+                  className="shrink-0 rounded-lg bg-muted/60 px-2 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-muted"
+                >
+                  {t("Chapter study")}
+                </button>
+              ) : null
+            }
             notice={notice}
             materialReady={materialReady}
             busy={state.isStreaming}
@@ -774,6 +787,30 @@ export function ReadingWorkspacePage() {
           notes={organizedNotes}
           onClose={() => setOrganizedNotes(null)}
         />
+      )}
+      {studyOpen && activeTab?.material.material_id && (
+        <div
+          className="fixed inset-0 z-[90] flex items-center justify-center bg-black/40 p-2 sm:p-4"
+          onClick={() => setStudyOpen(false)}
+        >
+          <div
+            className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-[var(--background)] shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <ChapterStudyPanel
+              zh={i18n.language.startsWith("zh")}
+              materialId={activeTab.material.material_id}
+              locator={activeLocator}
+              onClose={() => setStudyOpen(false)}
+              navigate={(loc, quote) => {
+                setStudyOpen(false);
+                setActiveLocator(loc);
+                reportViewport({ locator: loc });
+                jumpToDocument(loc, quote);
+              }}
+            />
+          </div>
+        </div>
       )}
     </div>
     </WorkspaceMenuContext.Provider>

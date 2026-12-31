@@ -1429,5 +1429,15 @@
   "{{folders}} folders · {{items}} item": "{{folders}}개 폴더 · {{items}}개 항목",
   "{{folders}} folders · {{items}} items": "{{folders}}개 폴더 · {{items}}개 항목",
   "One year of DeepTutor. Thank you for learning with us.": "DeepTutor 1주년입니다. 함께 배워 주셔서 감사합니다.",
-  "Hide the anniversary effect": "기념 효과 숨기기"
+  "Hide the anniversary effect": "기념 효과 숨기기",
+  "Chapter study": "챕터 정독",
+  "Search original book pages": "원서 페이지 검색",
+  "DeepTutor learning space": "DeepTutor 학습 공간",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "키워드로 원서 페이지를 검색해 해당 PDF 페이지로 바로 이동합니다.",
+  "Search original book text, e.g. inverse matrix": "원서 본문 검색(예: 역행렬)",
+  "Enter a keyword to search.": "검색할 키워드를 입력하세요.",
+  "Search failed, please try again.": "검색에 실패했습니다. 다시 시도하세요.",
+  "No pages matched that keyword.": "해당 키워드가 포함된 페이지가 없습니다.",
+  "pages matched": "페이지 일치",
+  "PDF page": "PDF 페이지"
 }

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="FunnelRead">
+  <defs>
+    <linearGradient id="fr-funnel" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4C8DF6"/>
+      <stop offset="1" stop-color="#1F4FA8"/>
+    </linearGradient>
+  </defs>
+  <!-- 漏斗：宽口收窄，象征「漏斗式精读」的逐层收敛 -->
+  <path d="M10 9h44L36 32v18l-8 6V32L10 9z" fill="url(#fr-funnel)" opacity="0.95"/>
+  <!-- 落点锚环：主张落回原文锚点 -->
+  <circle cx="32" cy="52" r="7.5" fill="none" stroke="#F2B441" stroke-width="2.6"/>
+  <circle cx="32" cy="52" r="2.4" fill="#F2B441"/>
+  <!-- 三层收敛线：全景 / 思想 / 落地 -->
+  <g stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.9">
+    <line x1="19" y1="18" x2="45" y2="18"/>
+    <line x1="23" y1="25" x2="41" y2="25"/>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+{
+  "schema_version": "1.0",
+  "accepted_schema_versions": ["1.0"],
+  "description": "章节简报是精读的中间层：一章一份，记录主题、论点、行动与边界，供跨章合并使用，不替代全书资产。",
+  "patterns": {
+    "chapter_id": "^S\\d{3}#C\\d{3}$",
+    "claim_id": "^S\\d{3}-A\\d{2,3}$",
+    "source_ref": "^S\\d{3}#C\\d{3}-P\\d{4}(?:(?:-|~)P\\d{4})?$|^S\\d{3}#p\\.\\d+(?:-\\d+)?$|^S\\d{3}#section:.+$"
+  },
+  "enum_map": {
+    "status": "extraction_status",
+    "confidence": "confidence",
+    "evidence_type": "evidence_type",
+    "action_basis": "action_basis",
+    "boundary_type": "limitation_type"
+  },
+  "required_keys": {
+    "root": [
+      "schema_version",
+      "chapter_id",
+      "source_id",
+      "title",
+      "section_path",
+      "status",
+      "coverage",
+      "themes",
+      "claims",
+      "actions",
+      "boundaries",
+      "open_questions"
+    ],
+    "coverage": ["paragraphs_total", "paragraphs_covered", "paragraph_refs", "complete"],
+    "themes[]": ["theme", "summary", "claim_ids"],
+    "claims[]": ["claim_id", "claim", "evidence_type", "evidence", "source_refs", "confidence", "counter_evidence"],
+    "counter_evidence[]": ["claim", "source_refs"],
+    "actions[]": ["step", "action", "basis", "prerequisites", "notes", "source_refs"],
+    "boundaries[]": ["issue", "type", "source_refs"],
+    "open_questions[]": ["question", "reason"]
+  },
+  "rules": [
+    "claim_id 在单章内唯一，格式 Sxxx-Axx；source_id 必须与 chapter_id 前缀一致",
+    "status=complete 时，coverage.complete 必须为 true 且 paragraphs_covered 等于 paragraphs_total",
+    "themes[].claim_ids 必须引用本章已定义的 claim_id",
+    "每条 claim 至少一个 source_refs；counter_evidence 可为空，但填写时必须带引用",
+    "章节简报不是全书资产：不写 plan、不复述目录，只记录本章可合并的知识单元"
+  ]
+}

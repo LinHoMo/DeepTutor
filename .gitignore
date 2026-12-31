@@ -302,3 +302,8 @@ dmypy.json
 *.mp3
 *.wav
 *.ogg
+
+# Local personal deployment files
+/models/
+/setup.json
+/embedding-setup.json

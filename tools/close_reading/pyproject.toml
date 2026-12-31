@@ -1,0 +1,64 @@
+# 包元数据。构建验证：python -m build 或 pip install -e . 后 python -m funnelread --help
+# 版本号与 SKILL.md 的 version 字段必须一致（tests/test_version_sync.py 会校验）。
+
+[project]
+name = "funnelread"
+version = "0.27.1"
+description = "漏斗精读 FunnelRead：把真实有效的阅读做成可核对的工程——确定性内核 + 可插拔阅读执行体 + 内容寻址存储 + 个人项目"
+requires-python = ">=3.10"
+dependencies = []
+
+license = "MIT"
+readme = "README.md"
+keywords = ["reading", "ai-agents", "citations", "knowledge-management", "audit", "cli"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "Natural Language :: Chinese (Simplified)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Text Processing :: Markup :: Markdown",
+    "Topic :: Documentation",
+]
+
+[project.scripts]
+funnelread = "funnelread.cli:main"
+
+[project.optional-dependencies]
+# 文档解析依赖（EPUB/TXT/Markdown/HTML）
+parse = [
+    "ebooklib>=0.18,<1",
+    "beautifulsoup4>=4.12,<5",
+    "html2text>=2024.2.26,<2027",
+    "lxml>=5.2,<7",
+    "charset-normalizer>=3.3,<4",
+]
+# 版面模型后端（体积大、需模型权重，默认不下）
+docling = ["docling>=2.0,<3"]
+
+[tool.funnelread]
+skill = "SKILL.md"
+package = "funnelread"
+toolchain = "funnelread/toolchain"
+tests = "tests"
+charter = "CHARTER.md"
+architecture = "ARCHITECTURE.md"
+migration = "MIGRATION.md"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["funnelread*"]
+exclude = ["tests*", "examples*", "docs*"]

@@ -30,6 +30,7 @@ import {
 } from "@/lib/knowledge-helpers";
 import type { RagProviderSummary } from "@/features/knowledge/model/types";
 import { knowledgeEngineGroup } from "@/lib/knowledge-engine-group";
+import { kbDisplayName, kbMatches } from "@/lib/kb-display";
 import KnowledgeEngineIcon, {
   knowledgeSourceIconId,
 } from "./KnowledgeEngineIcon";
@@ -120,7 +121,7 @@ export default function KnowledgeHome({
   const filteredKbs = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return kbs;
-    return kbs.filter((kb) => kb.name.toLowerCase().includes(q));
+    return kbs.filter((kb) => kbMatches(kb, q));
   }, [kbs, query]);
 
   const groupedProviders = useMemo(
@@ -406,7 +407,7 @@ export default function KnowledgeHome({
                           <div className="flex items-center gap-2">
                             <StatusDot kb={kb} />
                             <span className="truncate text-[14px] font-medium text-[var(--foreground)]">
-                              {kb.name}
+                              {kbDisplayName(kb)}
                             </span>
                             {kb.is_default && (
                               <Star

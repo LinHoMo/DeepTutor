@@ -7425,5 +7425,15 @@
   "Read a table or graph": "解读表格或图表",
   "Selected knowledge points": "已选知识点",
   "One year of DeepTutor. Thank you for learning with us.": "DeepTutor 一周年，谢谢你一路同行",
-  "Hide the anniversary effect": "隐藏周年特效"
+  "Hide the anniversary effect": "隐藏周年特效",
+  "Chapter study": "章节精读",
+  "Search original book pages": "查原书（按页搜索）",
+  "DeepTutor learning space": "DeepTutor 新版学习空间",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "按原文关键词搜索当前书架的逐页文字版，点击命中结果直接打开对应 PDF 物理页。",
+  "Search original book text, e.g. inverse matrix": "输入原文关键词（如：逆矩阵、洛必达）",
+  "Enter a keyword to search.": "请输入原文关键词，如“逆矩阵”或“洛必达”。",
+  "Search failed, please try again.": "查询失败，请稍后重试。",
+  "No pages matched that keyword.": "未找到包含该关键词的页。",
+  "pages matched": "页命中",
+  "PDF page": "PDF 页"
 }

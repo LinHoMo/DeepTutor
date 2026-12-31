@@ -1925,22 +1925,28 @@ class GenerateFromNotebookRequest(BaseModel):
 
 class GenerateFromReadingRequest(BaseModel):
     workspace_id: str
-    material_ids: list[str] = Field(default_factory=list, max_length=20)
+    material_ids: list[str] = Field(default_factory=list, max_length=100)
 
 
 @router.post("/progress/{book_id}/generate-from-notebook")
 async def generate_from_notebook(book_id: str, body: GenerateFromNotebookRequest):
     _validate_book_id(book_id)
-    if not body.records:
+    return await _generate_from_records(book_id, body.records[:20], excerpt_limit=500)
+
+
+async def _generate_from_records(
+    book_id: str, records: list[NotebookRecordInput], *, excerpt_limit: int
+):
+    if not records:
         raise HTTPException(status_code=400, detail="No records provided")
 
     records_data = [
         {
             "type": html.escape(r.type[:50], quote=False),
             "title": html.escape(r.title[:200], quote=False),
-            "output": html.escape(r.output[:500], quote=False),
+            "output": html.escape(r.output[:excerpt_limit], quote=False),
         }
-        for r in body.records[:20]
+        for r in records
     ]
     return await _generate_modules(book_id, records_data)
 
@@ -2031,12 +2037,8 @@ async def generate_from_reading(book_id: str, body: GenerateFromReadingRequest):
         if isinstance(exc, ReadingError):
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         raise
-    records_data = [
-        {
-            "type": html.escape(record["type"][:50], quote=False),
-            "title": html.escape(record["title"][:200], quote=False),
-            "output": html.escape(record["output"][: caps.max_source_excerpt], quote=False),
-        }
-        for record in records
-    ]
-    return await _generate_modules(book_id, records_data)
+    return await _generate_from_records(
+        book_id,
+        [NotebookRecordInput(**record) for record in records],
+        excerpt_limit=caps.max_source_excerpt,
+    )

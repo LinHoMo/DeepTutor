@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "FunnelRead · Auditable close reading",
+    "description": "Turns books, papers and long-form text into knowledge you can check: every claim carries a source anchor, and every chapter leaves a machine-verifiable trace. Scope contract, chapter disposition, three gate tiers and immutable releases run in the shared DeepTutor Python kernel; the model reads and explains.",
+    "detail": "docs/DETAIL.md"
+  }
+}

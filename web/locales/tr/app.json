@@ -7425,5 +7425,15 @@
   "Read a table or graph": "Tablo veya grafik oku",
   "Selected knowledge points": "Seçilen bilgi noktaları",
   "One year of DeepTutor. Thank you for learning with us.": "DeepTutor bir yaşında. Bizimle öğrendiğiniz için teşekkürler.",
-  "Hide the anniversary effect": "Yıl dönümü efektini gizle"
+  "Hide the anniversary effect": "Yıl dönümü efektini gizle",
+  "Chapter study": "Bölüm çalışması",
+  "Search original book pages": "Orijinal kitap sayfalarını ara",
+  "DeepTutor learning space": "DeepTutor öğrenme alanı",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Orijinal sayfaları anahtar kelimeyle arayın ve doğrudan PDF sayfasına geçin.",
+  "Search original book text, e.g. inverse matrix": "Orijinal metinde ara (ör. ters matris)",
+  "Enter a keyword to search.": "Aranacak bir anahtar kelime girin.",
+  "Search failed, please try again.": "Arama başarısız oldu, tekrar deneyin.",
+  "No pages matched that keyword.": "Bu anahtar kelimeyle eşleşen sayfa yok.",
+  "pages matched": "sayfa eşleşti",
+  "PDF page": "PDF sayfası"
 }

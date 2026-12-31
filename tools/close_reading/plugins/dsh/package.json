@@ -1,0 +1,39 @@
+{
+  "name": "dsh-funnelread",
+  "version": "1.0.0",
+  "description": "DeepTutor local close reading for DSH, using the shared FunnelRead Python engine and skill.",
+  "type": "module",
+  "license": "MIT",
+  "author": "FunnelRead contributors",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "selftest": "node scripts/selftest.mjs",
+    "check": "npm run build && npm run selftest"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "dsh-plugin",
+    "reading",
+    "citations",
+    "audit",
+    "精读",
+    "可核对"
+  ],
+  "engines": {
+    "node": ">=22",
+    "dsh": "^0.3.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "private": true
+}

@@ -17,6 +17,7 @@ from deeptutor.knowledge.manifest import (
     build_manifest,
     document_root,
 )
+from deeptutor.knowledge.naming import display_name
 
 from .context import get_current_user
 from .grants import load_grant
@@ -239,7 +240,26 @@ def list_visible_knowledge_bases() -> list[dict[str, Any]]:
         catalog_rows = knowledge_catalog()
         if viewer is None:
             return catalog_rows
-        return [item for item in catalog_rows if item["workspace_id"] == viewer]
+        # The knowledge-center / learning-library view carries the active
+        # workspace scope, while catalog_management installs no workspace
+        # scope. Resolve that workspace's mounted KBs so the view shows what
+        # the workspace actually uses, not only KBs created inside it.
+        # Without an explicit mount policy keep the owned-only default
+        # (General/account viewers have origin "" and resolve to the account
+        # library rows, matching resources.resource_catalog()).
+        from deeptutor.services.workspace.context import workspace_context
+
+        owned = [item for item in catalog_rows if item["workspace_id"] == viewer]
+        with workspace_context(viewer):
+            selected = current_resources().knowledge_bases
+        if selected is None:
+            return owned
+        allowed = {canonical_kb_id(ref) for ref in selected}
+        return [
+            item
+            for item in catalog_rows
+            if item["workspace_id"] == viewer or canonical_kb_id(item["id"]) in allowed
+        ]
     selected = current_resources().knowledge_bases
     if selected is None:
         own = _list_visible_knowledge_bases()
@@ -301,11 +321,16 @@ def _list_visible_knowledge_bases() -> list[dict[str, Any]]:
     user = get_current_user()
     manager = current_kb_manager()
     items: list[dict[str, Any]] = []
-    for name in manager.list_knowledge_bases():
+    # The listing reconciles this manager's catalog. Expose only the label to
+    # pickers, without probing document stores or transmitting the full entry.
+    names = manager.list_knowledge_bases()
+    entries = manager.config.get("knowledge_bases", {})
+    for name in names:
         items.append(
             {
                 "id": f"admin:kb:{name}" if user.is_admin else f"user:kb:{name}",
                 "name": name,
+                "display_name": display_name(name, entries.get(name) or {}),
                 "source": "admin" if user.is_admin else "user",
                 "assigned": False,
                 "read_only": False,
@@ -337,6 +362,11 @@ def _list_visible_knowledge_bases() -> list[dict[str, Any]]:
                 "assigned": True,
                 "read_only": True,
                 "available": name in admin_names,
+                "display_name": display_name(
+                    name, admin_manager.config.get("knowledge_bases", {}).get(name) or {}
+                )
+                if name in admin_names
+                else name,
                 "provenance_label": "Assigned by admin",
                 "needs_admin_reindex": bool(item.get("needs_admin_reindex", False)),
                 "embedding_signature": item.get("embedding_signature", ""),

@@ -7443,5 +7443,15 @@
   "Loading prerequisite checks…": "Cargando comprobaciones de prerrequisitos…",
   "Assessment limited to covered material": "Evaluación limitada al material cubierto",
   "One year of DeepTutor. Thank you for learning with us.": "Un año de DeepTutor. Gracias por aprender con nosotros.",
-  "Hide the anniversary effect": "Ocultar el efecto de aniversario"
+  "Hide the anniversary effect": "Ocultar el efecto de aniversario",
+  "Chapter study": "Estudio del capítulo",
+  "Search original book pages": "Buscar páginas originales del libro",
+  "DeepTutor learning space": "Espacio de aprendizaje de DeepTutor",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Busca páginas originales por palabra clave y salta directamente a la página PDF.",
+  "Search original book text, e.g. inverse matrix": "Busca texto del libro original, p. ej. matriz inversa",
+  "Enter a keyword to search.": "Introduce una palabra clave para buscar.",
+  "Search failed, please try again.": "La búsqueda ha fallado, inténtalo de nuevo.",
+  "No pages matched that keyword.": "Ninguna página coincide con esa palabra clave.",
+  "pages matched": "páginas encontradas",
+  "PDF page": "Página PDF"
 }

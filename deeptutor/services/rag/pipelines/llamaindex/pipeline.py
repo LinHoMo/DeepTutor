@@ -50,6 +50,7 @@ from .indexing_params import (
     use_params,
     write_params,
 )
+from .ocr_pages import OcrPageSources
 
 
 def _notify_indexed_files(documents: list[Any], callback: Callable[..., Any] | None) -> None:
@@ -512,18 +513,19 @@ class LlamaIndexPipeline:
                 if document_keys is not None
                 else {}
             )
-            nodes = await loop.run_in_executor(
-                None,
-                copy_context().run,
-                lambda: storage.retrieve_nodes(
+
+            def retrieve_result() -> Dict[str, Any]:
+                nodes = storage.retrieve_nodes(
                     storage_dir,
                     query,
                     top_k=top_k,
                     **scope_kwargs,
-                ),
-            )
+                )
+                return self._nodes_to_result(
+                    query, nodes, raw_root=kb_dir / "raw", document_keys=document_keys
+                )
 
-            result = self._nodes_to_result(query, nodes)
+            result = await loop.run_in_executor(None, copy_context().run, retrieve_result)
             if embedding_mismatch_warning:
                 result["warning"] = embedding_mismatch_warning
             return result
@@ -556,48 +558,58 @@ class LlamaIndexPipeline:
         except Exception:
             return ""
 
-    def _nodes_to_result(self, query: str, nodes: list[Any]) -> Dict[str, Any]:
+    def _nodes_to_result(
+        self,
+        query: str,
+        nodes: list[Any],
+        *,
+        raw_root: Path | None = None,
+        document_keys: list[str] | None = None,
+    ) -> Dict[str, Any]:
+        ocr = OcrPageSources(raw_root, document_keys) if raw_root is not None else None
         context_parts: list[str] = []
         sources: list[dict[str, Any]] = []
         for i, node in enumerate(nodes):
             context_parts.append(node.node.text)
             meta = node.node.metadata or {}
-            sources.append(
-                {
-                    "title": meta.get("file_name", meta.get("title", f"Document {i + 1}")),
-                    "content": node.node.text[:200],
-                    "source": meta.get("file_path", meta.get("file_name", "")),
-                    "page": meta.get("page_label", meta.get("page", "")),
-                    "chunk_id": node.node.node_id or str(i),
-                    "score": round(node.score, 4) if node.score is not None else "",
-                    **(
-                        {
-                            "document_key": meta["document_key"],
-                            "source_digest": meta.get("source_digest", ""),
-                            "source_schema_version": meta.get("source_schema_version", 0),
-                            "page_index": meta.get("page_index"),
-                            "page_label": meta.get("page_label", ""),
-                            "parser_signature": meta.get("parser_signature", ""),
-                            "page_status": meta.get("page_status", "unlocated"),
-                            "visual_status": meta.get("visual_status", "unknown"),
-                            "evidence_text": node.node.text[:6000],
-                        }
-                        if meta.get("document_key")
-                        else {}
-                    ),
-                    **(
-                        {
-                            "visual_asset_id": meta["visual_asset_id"],
-                            "source_document_id": meta.get("source_document_id", ""),
-                            "bbox": meta.get("bbox"),
-                            "caption": meta.get("caption", ""),
-                            "source_locator": meta.get("source_locator", ""),
-                        }
-                        if meta.get("visual_asset_id")
-                        else {}
-                    ),
-                }
-            )
+            source = {
+                "title": meta.get("file_name", meta.get("title", f"Document {i + 1}")),
+                "content": node.node.text[:200],
+                "source": meta.get("file_path", meta.get("file_name", "")),
+                "page": meta.get("page_label", meta.get("page", "")),
+                "chunk_id": node.node.node_id or str(i),
+                "score": round(node.score, 4) if node.score is not None else "",
+                **(
+                    {
+                        "document_key": meta["document_key"],
+                        "source_digest": meta.get("source_digest", ""),
+                        "source_schema_version": meta.get("source_schema_version", 0),
+                        "page_index": meta.get("page_index"),
+                        "page_label": meta.get("page_label", ""),
+                        "parser_signature": meta.get("parser_signature", ""),
+                        "page_status": meta.get("page_status", "unlocated"),
+                        "visual_status": meta.get("visual_status", "unknown"),
+                        "evidence_text": node.node.text[:6000],
+                    }
+                    if meta.get("document_key")
+                    else {}
+                ),
+                **(
+                    {
+                        "visual_asset_id": meta["visual_asset_id"],
+                        "source_document_id": meta.get("source_document_id", ""),
+                        "bbox": meta.get("bbox"),
+                        "caption": meta.get("caption", ""),
+                        "source_locator": meta.get("source_locator", ""),
+                    }
+                    if meta.get("visual_asset_id")
+                    else {}
+                ),
+            }
+            if ocr is None:
+                sources.append(source)
+            else:
+                sources.extend(ocr.split(node.node, source, query))
 
         content = "\n\n".join(context_parts) if context_parts else ""
         return {

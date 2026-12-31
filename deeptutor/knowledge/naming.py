@@ -38,3 +38,16 @@ def validate_knowledge_base_name(name: str) -> str:
         )
 
     return normalized
+
+
+def display_name(name: str, entry: dict) -> str:
+    """Prefer an explicit label, then the local “学科｜内容” description convention."""
+    label = entry.get("display_name")
+    if isinstance(label, str) and label.strip():
+        return label.strip()
+    description = entry.get("description")
+    if isinstance(description, str):
+        title, separator, _ = description.partition("｜")
+        if separator and title.strip() and len(title) <= 60 and "\n" not in title:
+            return title.strip()
+    return name

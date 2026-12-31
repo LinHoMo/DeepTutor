@@ -7443,5 +7443,15 @@
   "Read a table or graph": "Ler uma tabela ou um gráfico",
   "Selected knowledge points": "Pontos de conhecimento selecionados",
   "One year of DeepTutor. Thank you for learning with us.": "Um ano de DeepTutor. Obrigado por aprender conosco.",
-  "Hide the anniversary effect": "Ocultar o efeito de aniversário"
+  "Hide the anniversary effect": "Ocultar o efeito de aniversário",
+  "Chapter study": "Estudo do capítulo",
+  "Search original book pages": "Pesquisar páginas originais do livro",
+  "DeepTutor learning space": "Espaço de aprendizagem DeepTutor",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "Pesquise páginas originais por palavra-chave e vá direto para a página PDF.",
+  "Search original book text, e.g. inverse matrix": "Pesquisar texto original, ex. matriz inversa",
+  "Enter a keyword to search.": "Introduza uma palavra-chave para pesquisar.",
+  "Search failed, please try again.": "A pesquisa falhou, tente novamente.",
+  "No pages matched that keyword.": "Nenhuma página corresponde a esta palavra-chave.",
+  "pages matched": "páginas encontradas",
+  "PDF page": "Página PDF"
 }

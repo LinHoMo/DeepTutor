@@ -1,0 +1,1 @@
+"""FunnelRead {group} package."""

@@ -7425,5 +7425,15 @@
   "Read a table or graph": "解讀表格或圖表",
   "Selected knowledge points": "已選知識點",
   "One year of DeepTutor. Thank you for learning with us.": "DeepTutor 一週年，謝謝你一路同行",
-  "Hide the anniversary effect": "隱藏週年特效"
+  "Hide the anniversary effect": "隱藏週年特效",
+  "Chapter study": "章節精讀",
+  "Search original book pages": "搜尋原書頁面",
+  "DeepTutor learning space": "DeepTutor 學習空間",
+  "Search original pages by keyword and jump straight to the matching PDF page.": "按原文關鍵字搜尋逐頁文字版，直接開啟對應的 PDF 頁面。",
+  "Search original book text, e.g. inverse matrix": "輸入原文關鍵字（如：逆矩陣、洛必達）",
+  "Enter a keyword to search.": "請輸入搜尋關鍵字。",
+  "Search failed, please try again.": "搜尋失敗，請再試一次。",
+  "No pages matched that keyword.": "找不到包含此關鍵字的頁面。",
+  "pages matched": "頁命中",
+  "PDF page": "PDF 頁"
 }

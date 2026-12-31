@@ -1,0 +1,26 @@
+{
+  "source_id": "S900",
+  "source_manifest_sha256": "DC8820D1236FFA023B69D8510CA75DF5F808BC4984DF7D42462238A394B622E2",
+  "scope": "full",
+  "note": "合成夹具的章节处置；与 plain-text/asset.json 绑定同一 manifest 哈希。",
+  "chapters": [
+    {
+      "chapter_id": "C002",
+      "status": "read_cited",
+      "cited_by": ["S900-A01", "S900-A02"],
+      "reason": "事实与结论的定义对照及可操作检查问题，支撑 A01/A02。"
+    },
+    {
+      "chapter_id": "C003",
+      "status": "read_cited",
+      "cited_by": ["S900-A03"],
+      "reason": "适用条件的正反两问，支撑 A03。"
+    },
+    {
+      "chapter_id": "C004",
+      "status": "read_cited",
+      "cited_by": ["S900-A04"],
+      "reason": "反证检验的成本论证，支撑 A04。"
+    }
+  ]
+}
