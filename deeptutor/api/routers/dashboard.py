@@ -16,14 +16,12 @@ from fastapi import APIRouter, HTTPException
 
 from deeptutor.services.session import get_session_store
 
-from . import english_course, english_study, study_categories, study_overview
+from . import study_categories, study_overview
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 router.include_router(study_overview.router)
 router.include_router(study_categories.router)
-router.include_router(english_course.router)
-router.include_router(english_study.router, dependencies=english_course.router.dependencies)
 
 
 async def _workspace_rows(reader) -> list[dict[str, Any]]:

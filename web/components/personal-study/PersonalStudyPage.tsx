@@ -21,7 +21,6 @@ import { allLearningActivity } from '@/lib/learning-dashboard'
 
 import studyHomeFactory from './factories/study_home'
 import studyMathFactory from './factories/study_math'
-import studyEnglishFactory from './factories/study_english'
 import studyRecordsFactory from './factories/study_records'
 import studySubjectsFactory from './factories/study_subjects'
 import studyHomeCss from './factories/study_home_css'
@@ -40,13 +39,11 @@ const icons = {
 }
 
 const MathPanel = studyMathFactory(React)
-const EnglishPanel = studyEnglishFactory(React)
 const StudyDashboard = studyHomeFactory(
   React,
   api,
   icons,
   MathPanel,
-  EnglishPanel,
   studyHomeCss
 ) as React.ComponentType<{ children?: React.ReactNode }>
 
