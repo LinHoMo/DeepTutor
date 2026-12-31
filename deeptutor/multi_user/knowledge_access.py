@@ -248,10 +248,15 @@ def list_visible_knowledge_bases() -> list[dict[str, Any]]:
         # (General/account viewers have origin "" and resolve to the account
         # library rows, matching resources.resource_catalog()).
         from deeptutor.services.workspace.context import workspace_context
+        from deeptutor.services.workspace.models import WorkspaceError
 
         owned = [item for item in catalog_rows if item["workspace_id"] == viewer]
-        with workspace_context(viewer):
-            selected = current_resources().knowledge_bases
+        try:
+            with workspace_context(viewer):
+                selected = current_resources().knowledge_bases
+        except (WorkspaceError, OSError):
+            # A stale/removed viewer keeps the owned-only answer.
+            selected = None
         if selected is None:
             return owned
         allowed = {canonical_kb_id(ref) for ref in selected}
